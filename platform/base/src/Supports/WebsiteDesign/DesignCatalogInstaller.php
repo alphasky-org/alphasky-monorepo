@@ -3,6 +3,7 @@ namespace Alphasky\Base\Supports\WebsiteDesign;
 
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use function Illuminate\Support\php_binary;
 
 /** Runs as the tenant. Receives only authenticated central release metadata. */
 class DesignCatalogInstaller
@@ -22,7 +23,7 @@ class DesignCatalogInstaller
 
     protected function command(array $arguments): array
     {
-        $p = new Process([PHP_BINARY, base_path('artisan'), ...$arguments], base_path(), null, null, 300);
+        $p = new Process([php_binary(), base_path('artisan'), ...$arguments], base_path(), null, null, 300);
         $p->run();
         if (!$p->isSuccessful()) throw new RuntimeException('catalog_activation_failed');
         return json_decode(trim($p->getOutput()), true) ?: [];
@@ -32,7 +33,7 @@ class DesignCatalogInstaller
     {
         // Fresh process: activation changes providers and settings after this worker booted.
         $code = 'echo json_encode(array_values(get_active_plugins()));';
-        $p = new Process([PHP_BINARY, base_path('artisan'), 'tinker', '--execute='.$code], base_path(), null, null, 60);
+        $p = new Process([php_binary(), base_path('artisan'), 'tinker', '--execute='.$code], base_path(), null, null, 60);
         $p->run(); $active = json_decode(trim($p->getOutput()), true);
         if (!$p->isSuccessful() || !is_array($active)) throw new RuntimeException('catalog_verification_failed');
         return $active;

@@ -3,6 +3,7 @@ namespace Alphasky\Base\Supports\WebsiteDesign;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use function Illuminate\Support\php_binary;
 /** Invoked by the trusted site broker as the tenant Unix user, never by browser-supplied paths. */
 final class DesignSiteClient {
  public function __construct(private array $connection) {
@@ -38,6 +39,19 @@ final class DesignSiteClient {
   $operation=$this->request($request);
   if(($operation['status']??'')!=='artifact_ready')return $operation;
   $result=$operation['result'];
+  if (in_array($result['settings_plan']['action'] ?? '', ['site.inspect', 'settings.read', 'module.describe', 'page.create_draft'], true)) {
+   try {
+    foreach (['brand', 'package', 'dependency_packages', 'page_blocks', 'homepage_shortcode', 'catalog_only'] as $mutation) {
+     if (!empty($result[$mutation])) throw new RuntimeException('invalid_settings_artifact');
+    }
+    $execution = (new DesignSettings())->apply($operation['id'], $result['settings_plan']);
+   } catch (\Throwable $error) {
+    report($error);
+    return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>false]);
+   }
+
+   return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true,'settings_result'=>$execution['observation']]);
+  }
   if(isset($result['brand'])){(new DesignPublisher())->brand($request['brand']);return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true]);}
   try{
    if(!empty($result['dependency_packages']))(new DesignCatalogInstaller())->install($result['dependency_packages'],function(string $path):string{
@@ -64,7 +78,7 @@ final class DesignSiteClient {
  private function applySettings(string $operation,array $plan):array {
   // Reboot after activating dependencies so their service providers are registered.
   $code='require getcwd()."/vendor/autoload.php";$app=require getcwd()."/bootstrap/app.php";$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();$input=json_decode(stream_get_contents(STDIN),true,64,JSON_THROW_ON_ERROR);echo json_encode((new Alphasky\\Base\\Supports\\WebsiteDesign\\DesignSettings())->apply($input["operation"],$input["plan"]),JSON_THROW_ON_ERROR);';
-  $process=new Process([PHP_BINARY,'-r',$code],base_path(),null,json_encode(['operation'=>$operation,'plan'=>$plan],JSON_THROW_ON_ERROR),900);
+  $process=new Process([php_binary(),'-r',$code],base_path(),null,json_encode(['operation'=>$operation,'plan'=>$plan],JSON_THROW_ON_ERROR),900);
   $process->run();$result=json_decode($process->getOutput(),true);
   if(!$process->isSuccessful()||!is_array($result)||($result['verified']??false)!==true)throw new RuntimeException('settings_execution_failed');
   return $result;
@@ -72,7 +86,7 @@ final class DesignSiteClient {
  private function publishBlocks(string $operation,array $plan):array {
   // Reboot the tenant after installing a module so newly registered shortcodes are visible.
   $code='require getcwd()."/vendor/autoload.php";$app=require getcwd()."/bootstrap/app.php";$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();$input=json_decode(stream_get_contents(STDIN),true,64,JSON_THROW_ON_ERROR);echo json_encode((new Alphasky\\Base\\Supports\\WebsiteDesign\\DesignUiBlocks())->apply($input["operation"],$input["plan"]),JSON_THROW_ON_ERROR);';
-  $process=new Process([PHP_BINARY,'-r',$code],base_path(),null,json_encode(['operation'=>$operation,'plan'=>$plan],JSON_THROW_ON_ERROR),120);
+  $process=new Process([php_binary(),'-r',$code],base_path(),null,json_encode(['operation'=>$operation,'plan'=>$plan],JSON_THROW_ON_ERROR),120);
   $process->run();$result=json_decode($process->getOutput(),true);
   if(!$process->isSuccessful()||!is_array($result)||empty($result['url']))throw new RuntimeException('ui_publication_failed: '.mb_substr($process->getErrorOutput(),0,1000));
   return $result;
@@ -80,7 +94,7 @@ final class DesignSiteClient {
  private function refreshPublishedContent():void {
   // A successful file install can still serve cached shortcode HTML or compiled views.
   foreach(['view:clear','cache:clear']as$command){
-   $process=new Process([PHP_BINARY,base_path('artisan'),$command],base_path(),null,null,120);
+   $process=new Process([php_binary(),base_path('artisan'),$command],base_path(),null,null,120);
    $process->run();
    if(!$process->isSuccessful())throw new RuntimeException('site_cache_refresh_failed');
   }
@@ -128,7 +142,7 @@ final class DesignSiteClient {
    $movedOld=false;$movedNew=false;
    if($backup){if(!rename($target,$backup))throw new RuntimeException('backup_failed');$movedOld=true;}
    chmod($stage,0755);if(!rename($stage,$target))throw new RuntimeException('install_move_failed');$movedNew=true;
-   foreach([...(in_array($module,$previousPlugins,true)?[]:[['cms:plugin:activate',$module]]),['migrate','--force','--path=platform/plugins/'.$module.'/database/migrations'],['cms:publish:assets']]as$args){if($args[0]==='migrate'&&!is_dir($target.'/database/migrations'))continue;$p=new Process(array_merge([PHP_BINARY,base_path('artisan')],$args),base_path(),null,null,300);$p->run();if(!$p->isSuccessful())throw new RuntimeException('plugin_apply_failed');}
+   foreach([...(in_array($module,$previousPlugins,true)?[]:[['cms:plugin:activate',$module]]),['migrate','--force','--path=platform/plugins/'.$module.'/database/migrations'],['cms:publish:assets']]as$args){if($args[0]==='migrate'&&!is_dir($target.'/database/migrations'))continue;$p=new Process(array_merge([php_binary(),base_path('artisan')],$args),base_path(),null,null,300);$p->run();if(!$p->isSuccessful())throw new RuntimeException('plugin_apply_failed');}
    file_put_contents($receipt,json_encode(['status'=>'installed','sha256'=>$package['sha256'],'release_id'=>$package['release_id']??null]),LOCK_EX);unlink($zipPath);
   }catch(\Throwable $error){
    if(isset($previousPlugins,$target)){if(($movedNew??false)&&is_dir($target))rename($target,$root.'/failed-'.$module.'-'.bin2hex(random_bytes(8)));if(($movedOld??false)&&$backup&&is_dir($backup))rename($backup,$target);\Alphasky\Setting\Facades\Setting::forceSet('activated_plugins',json_encode($previousPlugins))->save();app(\Alphasky\PluginManagement\Services\PluginService::class)->clearCache();file_put_contents($receipt,json_encode(['status'=>'failed','sha256'=>$package['sha256'],'backup'=>$backup]),LOCK_EX);}

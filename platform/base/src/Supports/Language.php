@@ -360,7 +360,13 @@ class Language
     public static function getAvailableLocales(bool $original = false): array
     {
         $languages = [];
-        $locales = BaseHelper::scanFolder(lang_path());
+        $locales = array_map(static function (string $entry): string {
+            // Laravel loads lang/{locale}.json alongside lang/{locale}/ PHP files.
+            if (preg_match('/^([a-z]{2,3}(?:[-_][a-z0-9]{2,8}){0,2})\.json$/iD', $entry, $match) && File::isFile(lang_path($entry))) {
+                return $match[1];
+            }
+            return $entry;
+        }, BaseHelper::scanFolder(lang_path()));
         if (in_array('vendor', $locales)) {
             $locales = array_merge($locales, BaseHelper::scanFolder(lang_path('vendor')));
         }

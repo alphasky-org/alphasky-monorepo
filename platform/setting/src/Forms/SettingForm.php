@@ -31,6 +31,14 @@ abstract class SettingForm extends FormAbstract
         return $this;
     }
 
+    /** Resolve plugin-added controls on a fresh form without rendering or submitting it. */
+    public function getCatalogFields(): array
+    {
+        $this->dispatchBeforeRendering();
+
+        return $this->getFields();
+    }
+
     public function getValidatorClass(): string
     {
         return $this->validatorClass ?: throw new LogicException(

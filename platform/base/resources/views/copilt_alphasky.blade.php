@@ -631,6 +631,52 @@
             }
         }
 
+        function appendAdminLink(element, path, label) {
+            const url = new URL(path, window.location.origin);
+            if (url.origin !== window.location.origin || url.search || url.hash || !path.startsWith('/')) return;
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.textContent = label;
+            element.append(document.createElement('br'), link);
+        }
+
+        async function applySettingsProposal(event) {
+            const preview = event.preview;
+            const arabic = document.documentElement.lang.startsWith('ar');
+            if (event.requires_confirmation) {
+                const details = Object.entries(preview.values || {}).map(([field, value]) => field + ' = ' + JSON.stringify(value));
+                if (preview.title) details.push(preview.title, preview.content || '');
+                if (preview.name) details.push(preview.name, preview.include_media ? (arabic ? 'مع المرفقات' : 'Include uploads') : (arabic ? 'قاعدة البيانات' : 'Database only'));
+                if (event.dependencies?.length) details.push(event.dependencies.join(', '));
+                const question = arabic ? 'هل تريد تنفيذ التغيير على موقعك؟' : 'Apply this change to your site?';
+                if (!window.confirm([question, preview.group || preview.action, ...details].join('\n'))) {
+                    addMessage(arabic ? 'أُلغيت العملية.' : 'Operation cancelled.', 'bot');
+                    return;
+                }
+            }
+            const submit = async () => {
+                const response = await postJson('{{ route('system.alphasky-site-settings') }}', {
+                    request_id: event.request_id, confirmed: event.requires_confirmation,
+                    alphasky_key: (localStorage.getItem('alphaskyKey') || '').trim(),
+                });
+                if (!response.ok) throw new Error();
+                return response.json();
+            };
+            try {
+                let result = await submit();
+                if (result.reload_providers) result = await submit();
+                if (result.verified !== true) throw new Error();
+                const observation = result.observation;
+                const values = observation?.metrics || observation?.values || observation;
+                const lines = values ? Object.entries(values).map(([field, value]) => field + ': ' +
+                    (typeof value === 'object' ? JSON.stringify(value) : String(value))) : [];
+                const reply = addMessage([arabic ? 'تم التحقق من النتيجة.' : 'Verified on your site.', ...lines].join('\n'), 'bot');
+                if (observation?.edit_url) appendAdminLink(reply, observation.edit_url, arabic ? 'فتح المسودة' : 'Open draft');
+            } catch {
+                addMessage(arabic ? 'تعذّر تأكيد النتيجة. راجع القسم في لوحة الموقع قبل إعادة الطلب.' : 'Could not verify the result. Check the site dashboard before retrying.', 'bot');
+            }
+        }
+
         async function applyInstalledPackage(moduleName) {
             const applyResponse = await postJson('{{ route('system.alphasky-apply-plugin') }}', {
                 module_name: moduleName,
@@ -1041,6 +1087,11 @@
                         return;
                     }
 
+                    if (data.type === 'site_settings_plan') {
+                        contactPublication = applySettingsProposal(data);
+                        return;
+                    }
+
                     if (data.type === 'plugin_package') {
                         const publication = handlePluginPackage(data).catch((error) => {
                             console.error('Failed to install plugin package:', error);
@@ -1074,7 +1125,8 @@
                         return;
                     }
 
-                    addMessage(data.message, 'bot', { chatId: data.chat_id });
+                    const reply = addMessage(data.message, 'bot', { chatId: data.chat_id });
+                    for (const link of data.admin_links || []) appendAdminLink(reply, link.url, link.label);
 
                     if (data.message === i18n.taskCompleted) {
                         clearWorkingMessage();

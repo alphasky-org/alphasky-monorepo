@@ -444,9 +444,7 @@ class ThemeOption
             $value = json_encode($value);
         }
 
-        $locale = $this->isFieldShared($key) ? null : $this->getCurrentLocaleCode();
-
-        Setting::set($this->getOptionKey($key, $locale), $value);
+        Setting::set($this->getCurrentOptionKey($key), $value);
 
         return $this;
     }
@@ -514,9 +512,12 @@ class ThemeOption
 
     public function hasOption(string $key): bool
     {
-        $locale = $this->isFieldShared($key) ? null : $this->getCurrentLocaleCode();
+        return setting()->has($this->getCurrentOptionKey($key));
+    }
 
-        return setting()->has($this->getOptionKey($key, $locale));
+    public function getCurrentOptionKey(string $key): string
+    {
+        return $this->getOptionKey($key, $this->isFieldShared($key) ? null : $this->getCurrentLocaleCode());
     }
 
     public function getOption(string $key = '', bool|string|null|array $default = '', ?string $locale = null): ?string

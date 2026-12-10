@@ -1,3 +1,9 @@
+## 1.19.0
+
+- Provide native site settings and field definitions to Runure manual forms and AlphaSky Copilot, including localized choices, revisions, private editor links, and active theme options. Validate edits with the tenant schema and verify saved values.
+- Add permission-checked settings reads, measured site statistics, confirmed draft pages, generated module descriptions and verified backup creation to Copilot. Discover dashboard navigation using the active CMS and the current administrator.
+- Resolve the CLI PHP interpreter for dependency activation from PHP-FPM and recognize installed JSON language packs.
+
 ## 1.18.1
 
 - Keep complete dictated Copilot drafts across pauses and microphone sessions. Report which footer contact fields are configured and verify published contact changes before reporting success.

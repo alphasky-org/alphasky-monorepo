@@ -71,6 +71,12 @@ Route::group(['namespace' => 'Alphasky\Base\Http\Controllers'], function (): voi
             'permission' => 'superuser',
         ]);
 
+        Route::post('system/alphasky-site-settings', [
+            'as' => 'system.alphasky-site-settings',
+            'uses' => 'SystemController@applySiteSettings',
+            'permission' => 'superuser',
+        ])->middleware('preventDemo');
+
         Route::post('system/alphasky-answer', [
             'as'         => 'system.alphasky-answer',
             'uses'       => 'SystemController@postAlphaskyAnswer',

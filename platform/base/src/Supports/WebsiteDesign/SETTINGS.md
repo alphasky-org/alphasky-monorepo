@@ -36,3 +36,56 @@ Release 1.9.0. Source deployment must advance Git to the release rather than cop
 Registered email template subjects/status are discovered from EmailHandler. Subjects accept plain text only. Email-rule lists use the same JSON string format as the admin tag inputs: `[{"value":"example.com"}]`. Tracking permits GA4 (`G-...`) and GTM (`GTM-...`) identifiers only and always requires confirmation. Permalink prefixes derive from registered SlugHelper models; updates propagate to slug rows and dispatch the standard event.
 
 No secrets are included in the inventory. `protected_settings` reports manual/private configuration routes and reasons: email/storage/API credentials, environment security and cron, executable custom code/template source, IndexNow actions, destructive restore/delete. Never tell a user these have been executed by a settings patch.
+
+### Read settings and site measurements
+
+In the dashboard Copilot, ask “ما لون نص لوحة التحكم الحالي؟” for a saved setting, or “كم مساحة ملفات الموقع المستخدمة؟” for the tenant's current file usage. The assistant returns the observation from the site with the measurement time. Read actions use no installation, confirmation, public-page request or write receipt. Open Settings → Admin Appearance (`settings.admin-appearance`) to compare a stored admin color. Theme Options (`theme.options`) controls the public site's appearance.
+
+```json
+{"version":1,"action":"settings.read","group":"admin-appearance","fields":["admin_text_color"]}
+```
+
+```json
+{"version":1,"action":"site.inspect","subject":"storage"}
+```
+
+| Subject | Measurement | Required native admin access |
+| --- | --- | --- |
+| `storage` | Bytes and count of regular files under the tenant's installation, including its local uploads and backups. Links are skipped. Hosting quotas, external storage and database-server files are outside this measurement. | Superuser (System Information) |
+| `content` | Pages and, when Blog is active, posts, including drafts | `pages.index` and `posts.index` when Blog is active |
+| `plugins` | Installed and active plugin counts | `plugins.index` |
+| `backups` | Backup entries with an available database archive | `backups.index`; the Backup plugin must already be active |
+
+Settings reads require the group's registered permission and accept up to 60 distinct advertised fields. A protected value such as an SMTP password cannot be queried. An unset optional setting can return null. For “كيف أعمل نسخة احتياطية؟” the assistant gives instructions. For “اعمل نسخة احتياطية للموقع” it can execute `backup.create` and verify the archives. Open **System Administration → Backups** (`backups.index`, normally `/admin/system/backups`) to see the new entry. Creation requires `backups.create` plus `plugins.marketplace` when the official Backup plugin first needs installation.
+
+| Additional subject | Returned native metrics | Required access |
+| --- | --- | --- |
+| `media` | Media-library file count, folder count and recorded original-file bytes. Trashed items are excluded. The own-media setting restricts the authenticated admin's totals. | `media.index` |
+| `navigation` | Menus and menu items in the site's navigation editor | `menus.index` |
+| `users` | Visible dashboard user and role counts | `users.index` and `roles.index` |
+
+For example, “كم قائمة وكم عنصر تنقل موجود؟” requests `{"version":1,"action":"site.inspect","subject":"navigation"}`. To change their order by hand, open Appearance → Menus (`menus.index`), select the menu, drag its items into order, save, and check the visible header. Asking “أين أعدل القائمة؟” uses dashboard navigation help only. Authorized links are discovered from the current dashboard menu and panels, including plugin-defined list screens and their registered creation forms. The links use the active admin prefix and localized labels. A screen link opens the editor and does not execute actions such as deletion, sending messages, or restoring backups.
+
+The owner bridge already implements page listing/editing and structured section saves (`pages`, `page`, `save_page`), dashboard widgets (`dashboard`), and installed-module forms and records (`modules`, `module_form`, `module_rows`, `module_create`, `module_update`, `module_delete`). See `SiteControlPanel.php` and `SiteModules.php` for their separate native request contracts. The settings JSON workflow advertises verified adapters; opening a menu entry alone does not create a write adapter.
+
+### Draft pages and generated-module forms
+
+```json
+{"version":1,"action":"page.create_draft","title":"ساعات العمل","content":"نستقبل الزوار من الأحد إلى الخميس."}
+```
+
+Ask “أنشئ **مسودة** صفحة بعنوان ساعات العمل”. After explicit confirmation, the native page form saves the draft and returns the link registered for `pages.edit`. The title accepts up to 120 characters and optional plain content accepts up to 10,000. Markup, shortcodes, changing publication status and adding to a menu are outside the draft action. The dashboard actor needs `pages.create`. Open Pages to verify the **Draft** status and review translations and publication. Repeating the same confirmed operation returns the original page id.
+
+```json
+{"version":1,"action":"module.describe","module":"cms_connection_check","resource":"connection_check"}
+```
+
+For “ما حقول نموذج فحوص الاتصال وكم سجل فيه؟” the tenant discovers activated generated modules from their validated `mobile-admin.json`, finds the registered native list screen and uses its table query and permission. The result contains field keys, types, labels and the total visible records. Record values, passwords, option data, controller paths and row contents are excluded. Modules without this contract can still expose their registered dashboard links. The storage scan returns an error if it exceeds 20 seconds or 1,000,000 visited entries and never labels partial measurements as totals.
+
+## Editing the same settings manually in Runure
+
+Open Websites → Site settings for the active site. The owner-authorized hosting bridge returns `settings_catalog` with `form_version: 1`, native section routes, localized field definitions and group revisions. Effective defaults are for display. A manual write POSTs `action: "save_setting_group"`, the group, changed values, revision, request UUID and confirmation. The tenant computes `expected` from its private snapshot and executes the same `settings.update` action used by Copilot. An identical retry with the original UUID returns its saved result, including after a later edit. Reusing that UUID with different values, group, revision or confirmation is rejected. A new request with a stale revision also fails and requires refreshing the form. Loading the form and saving it manually does not call an AI provider. Older site packages retain the earlier general settings screen.
+
+The app can open a specialized editor directly on the same tenant, including individual email template editors. On iOS and Android these private forms open in the in-app system browser and use the tenant's own login. Authentication material, storage driver secrets and executable custom code are never input to the assistant. Generated module forms and tenant-specific menu destinations are discovered at runtime.
+
+In standalone CMS Copilot, the server proposes typed actions, the authenticated site caches each proposal against its issuing administrator for 15 minutes, and the browser redeems its ID. A modifying proposal requires explicit confirmation and native permission checks. Approved packages are installed from the tenant-bound catalog artifacts. The tenant reads back the result after saving, or reports an error. Navigation and how-to answers use installed dashboard URLs.

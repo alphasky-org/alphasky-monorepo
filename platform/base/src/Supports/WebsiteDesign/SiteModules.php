@@ -9,7 +9,7 @@ use RuntimeException;
 
 final class SiteModules
 {
- public function catalog(): array {
+ public function catalog(bool $hydrate = true): array {
   $modules=[];
   foreach(get_active_plugins() as $plugin){
    if(!is_string($plugin)||!preg_match('/^[a-z][a-z0-9_]{0,100}$/D',$plugin))continue;
@@ -21,7 +21,8 @@ final class SiteModules
    foreach($schema['sections']??[] as $section){
     if(!$this->validSection($plugin,$section))continue;
     if($schema['version']===1)$section=LegacyMobileSchema::upgrade($plugin,$section);
-    $section=$this->hydrate($plugin,$section);unset($section['model'],$section['controller']);$sections[]=$section;
+    if ($hydrate) $section=$this->hydrate($plugin,$section);
+    unset($section['model'],$section['controller']);$sections[]=$section;
    }
    if($sections)$modules[]=['module'=>$plugin,'label_ar'=>$schema['label_ar'],'label_en'=>$schema['label_en'],'sections'=>$sections];
   }

@@ -5,6 +5,7 @@ use Alphasky\Base\Facades\Assets;
 use Alphasky\Base\Http\Responses\BaseHttpResponse;
 use Alphasky\Base\Services\CleanDatabaseService;
 use Alphasky\Base\Supports\MembershipAuthorization;
+use Alphasky\Base\Supports\WebsiteDesign\CopilotSettings;
 use Alphasky\PluginManagement\Services\PluginAiToolExecutor;
 use Alphasky\PluginManagement\Services\PluginService;
 use Illuminate\Contracts\View\View;
@@ -144,6 +145,7 @@ class SystemController extends BaseSystemController
             'provider'=>'nullable|in:gemini,openai,deepseek','level'=>'required_with:provider|in:low,medium,high,extra',
             'attachments'=>'sometimes|array|max:4', 'attachments.*'=>'required|file|max:8192|extensions:doc,docx,txt',
         ]);
+        $actor = $request->user();
         $references = [];
         $length = 0;
         foreach ($request->file('attachments', []) as $file) {
@@ -156,7 +158,7 @@ class SystemController extends BaseSystemController
         if ($references) $modelOptions['reference_documents'] = $references;
 
         
-        return new \Symfony\Component\HttpFoundation\StreamedResponse(function () use ($userInput, $menuKey, $conversationToken, $surveysId, $alphaskyKey, $requestDomain, $upstreamBaseUrl, $upstreamUrl, $modelOptions) {
+        return new \Symfony\Component\HttpFoundation\StreamedResponse(function () use ($userInput, $menuKey, $conversationToken, $surveysId, $alphaskyKey, $requestDomain, $upstreamBaseUrl, $upstreamUrl, $modelOptions, $actor) {
             echo ": alphasky-client-stream-open\n\n";
 
             if (ob_get_level() > 0) {
@@ -190,9 +192,10 @@ class SystemController extends BaseSystemController
             }
 
             try {
+                $settingsContext = (new CopilotSettings())->context($actor);
                 $upstreamResponse = Http::withHeaders([
                     'Accept' => 'text/event-stream',
-                    'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+                    'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
                 ])->timeout(0)->send('POST', $upstreamUrl, [
                     'stream' => true,
                     'read_timeout' => 0,
@@ -205,6 +208,7 @@ class SystemController extends BaseSystemController
                         'domain' => $requestDomain,
                         'site_languages' => \Alphasky\Base\Supports\WebsiteDesign\SiteLanguages::inventory(),
                         'site_images' => \Alphasky\Media\Models\MediaFile::where('mime_type','like','image/%')->latest('id')->limit(60)->get(['id','name'])->mapWithKeys(fn($file)=>['media-'.$file->id=>$file->name])->all(),
+                        'site_settings_context' => json_encode($settingsContext, JSON_THROW_ON_ERROR),
                         'public_theme' => json_encode(\Alphasky\Base\Supports\WebsiteDesign\ThemeStructure::inventory()),
                     ] + $modelOptions,
                 ]);
@@ -255,6 +259,16 @@ class SystemController extends BaseSystemController
                             $surveysId = (int) $payload['survey_id'];
                         }
 
+                        if (($payload['type'] ?? '') === 'site_settings_plan') {
+                            $payload = (new CopilotSettings())->remember($actor, $payload);
+                        }
+                        unset($payload['admin_links']);
+                        foreach ($settingsContext['admin_links'] as $link) {
+                            // Resolve exact complete paths so /admin/pages does not also match /admin/pages/create.
+                            if (preg_match('~'.preg_quote($link['url'], '~').'(?![a-zA-Z0-9_/?.=-])~u', $message)) {
+                                $payload['admin_links'][] = $link;
+                            }
+                        }
                         $send($message, array_merge($payload, ['surveys_id' => $surveysId]));
                     }
                 }
@@ -270,6 +284,19 @@ class SystemController extends BaseSystemController
         ]);
     }
 
+    public function applySiteSettings(Request $request, CopilotSettings $copilot)
+    {
+        $input = $request->validate(['request_id' => 'required|uuid', 'confirmed' => 'required|boolean']);
+        $base = rtrim((string) config('alphasky.server_url'), '/');
+        $result = $copilot->execute($request->user(), $input['request_id'], $request->boolean('confirmed'), function (string $path) use ($base, $request) {
+            return Http::withoutRedirecting()->timeout(90)->withHeaders(['X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key')])
+                ->post($base.$path, ['domain' => $this->siteAlphaskyDomain($request), 'alphasky_key' => $this->siteAlphaskyKey($request)])
+                ->throw()->body();
+        });
+
+        return response()->json($result)->header('Cache-Control', 'no-store');
+    }
+
     public function postAlphaskyAnswer(Request $request)
     {
         $upstreamBaseUrl = rtrim((string) config('alphasky.server_url', env('SERVER_ALPHASKY_URL', '')), '/');
@@ -283,7 +310,7 @@ class SystemController extends BaseSystemController
 
         $upstreamResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+            'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
         ])->asJson()->post($upstreamBaseUrl . '/api/v1/prompt-answer', [
             'request_id' => $request->input('request_id'),
             'answer' => $request->input('answer'),
@@ -307,7 +334,7 @@ class SystemController extends BaseSystemController
 
         $upstreamResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+            'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
         ])->post($upstreamBaseUrl . '/api/v1/alphasky-conversations', [
             'alphasky_key' => $alphaskyKey,
             'domain' => $requestDomain,
@@ -330,7 +357,7 @@ class SystemController extends BaseSystemController
 
         $upstreamResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+            'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
         ])->post($upstreamBaseUrl . '/api/v1/alphasky-conversation', [
             'token' => $token,
             'alphasky_key' => $alphaskyKey,
@@ -354,7 +381,7 @@ class SystemController extends BaseSystemController
 
         $upstreamResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+            'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
         ])->post($upstreamBaseUrl . '/api/v1/alphasky-conversation-message/' . $action, [
             'id' => (int) $request->input('id', 0),
             'token' => trim((string) $request->input('token', '')),
@@ -394,7 +421,7 @@ class SystemController extends BaseSystemController
 
         $localZipPath = $tmpPath . '/' . (int) $request->input('survey_id') . '-' . $moduleName . '.zip';
         $packageResponse = Http::withHeaders([
-            'X-API-KEY' => config('alphasky.api_key') ?: 'Seec0aw0MUAB4ITMf6N1gp2TIEdhOXw6',
+            'X-API-KEY' => config('alphasky.api_key') ?: config('core.base.general.website_design.api_key'),
         ])->timeout(300)->post($upstreamBaseUrl . $packagePath);
 
         if (! $packageResponse->successful()) {
