@@ -169,6 +169,7 @@
         let activeEventSource = null;
         let isTaskRunning = false;
         let activeConversationToken = '';
+        let pendingPrompt = null;
         let activeConversationSurveyId = 0;
         let activeWorkingMessage = null;
 
@@ -435,6 +436,7 @@
         }
 
         function startNewConversation() {
+            pendingPrompt = null;
             cancelDictation();
             const conversationSelect = document.getElementById('ai-copilot-menu');
 
@@ -452,6 +454,7 @@
         }
 
         function logoutAlphaskyCopilot() {
+            pendingPrompt = null;
             cancelDictation();
             if (activeEventSource) {
                 activeEventSource.close();
@@ -1018,6 +1021,19 @@
             }
         }
 
+        function promptOperation(text) {
+            const draft = JSON.stringify([text, document.getElementById('copilot-provider').value,
+                document.getElementById('copilot-level').value, attachedFiles.map(file => [file.name,file.size,file.lastModified])]);
+            if (pendingPrompt && pendingPrompt.draft === draft) return pendingPrompt;
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            bytes[6] = (bytes[6] & 15) | 64;
+            bytes[8] = (bytes[8] & 63) | 128;
+            const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+            const id = [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+            pendingPrompt = { draft, id, conversation: activeConversationToken, survey: activeConversationSurveyId };
+            return pendingPrompt;
+        }
+
         async function sendMessage() {
             if (isTaskRunning) {
                 stopCurrentTask();
@@ -1065,7 +1081,10 @@
 
             try {
                 let contactPublication;
+                let deliveryComplete = false;
                 const handleStreamMessage = (data) => {
+                    if (data.type === 'prompt_stream_closed') { deliveryComplete = true; return; }
+                    if (data.type === 'prompt_delivery_error') throw new Error(i18n.connectionError);
             if (data.type === 'capability_request') { renderCapability(data); return; }
 
                     if (data.type === 'token_usage') {
@@ -1136,14 +1155,18 @@
                     }
                 };
 
+                const operation = promptOperation(text);
                 await postEventStream('{{ route('system.alphasky') }}', {
                     userInput: text,
+                    operation_id: operation.id,
                     key: 'conversation',
-                    surveys_id: activeConversationSurveyId,
-                    conversation_token: activeConversationToken,
+                    surveys_id: operation.survey,
+                    conversation_token: operation.conversation,
                     alphasky_key: (localStorage.getItem('alphaskyKey') || '').trim(),
                     domain: window.location.hostname,
                 }, handleStreamMessage);
+                if (!deliveryComplete) throw new Error(i18n.connectionError);
+                pendingPrompt = null;
                 await contactPublication;
             } catch (error) {
                 if (error.name === 'AbortError') {
@@ -1151,7 +1174,9 @@
                 }
 
                 console.error('Error:', error);
-                lastBotMsg.textContent = i18n.connectionError;
+                if (lastBotMsg.isConnected) lastBotMsg.textContent = i18n.connectionError;
+                else addMessage(i18n.connectionError, 'bot');
+                return; // Retain this draft and operation ID for an explicit retry.
             } finally {
                 // Stream completion is a protocol event, independent of translated text.
                 clearWorkingMessage();
@@ -1207,6 +1232,7 @@
         }
 
         async function loadConversationMessages(token) {
+            pendingPrompt = null;
             cancelDictation();
             if (!token) {
                 ui.chatBody.innerHTML = '';

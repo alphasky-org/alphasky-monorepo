@@ -1,3 +1,7 @@
+## 1.19.1
+
+- Keep the same operation ID when retrying a Copilot prompt after a connection failure, including the first message in a new conversation. AlphaSky developer wallets can return the earlier receipt without a second AI call or charge.
+
 ## 1.19.0
 
 - Provide native site settings and field definitions to Runure manual forms and AlphaSky Copilot, including localized choices, revisions, private editor links, and active theme options. Validate edits with the tenant schema and verify saved values.

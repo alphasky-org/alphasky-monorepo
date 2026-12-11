@@ -135,7 +135,8 @@ class SystemController extends BaseSystemController
         $userInput = trim((string) ($request->query('userInput', $request->input('userInput', ''))));
         $menuKey = trim((string) ($request->query('key', $request->input('key', ''))));
         $conversationToken = trim((string) ($request->query('conversation_token', $request->input('conversation_token', ''))));
-        $conversationToken = $conversationToken !== '' ? $conversationToken : (string) Str::uuid();
+        $operationId = $request->validate(['operation_id'=>'sometimes|required|uuid'])['operation_id'] ?? (string) Str::uuid();
+        $conversationToken = $conversationToken !== '' ? $conversationToken : $operationId;
         $surveysId = (int) ($request->query('surveys_id', $request->input('surveys_id', 0)));
         $alphaskyKey = $this->siteAlphaskyKey($request);
         $requestDomain = $this->siteAlphaskyDomain($request);
@@ -158,7 +159,7 @@ class SystemController extends BaseSystemController
         if ($references) $modelOptions['reference_documents'] = $references;
 
         
-        return new \Symfony\Component\HttpFoundation\StreamedResponse(function () use ($userInput, $menuKey, $conversationToken, $surveysId, $alphaskyKey, $requestDomain, $upstreamBaseUrl, $upstreamUrl, $modelOptions, $actor) {
+        return new \Symfony\Component\HttpFoundation\StreamedResponse(function () use ($userInput, $menuKey, $operationId, $conversationToken, $surveysId, $alphaskyKey, $requestDomain, $upstreamBaseUrl, $upstreamUrl, $modelOptions, $actor) {
             echo ": alphasky-client-stream-open\n\n";
 
             if (ob_get_level() > 0) {
@@ -200,6 +201,7 @@ class SystemController extends BaseSystemController
                     'stream' => true,
                     'read_timeout' => 0,
                     'form_params' => [
+                        'operation_id' => $operationId,
                         'userInput' => $userInput,
                         'key' => $menuKey,
                         'surveys_id' => $surveysId,
@@ -216,7 +218,7 @@ class SystemController extends BaseSystemController
                 if (! $upstreamResponse->successful()) {
                     $send(__('core/base::system.alphasky_copilot.upstream_connection_failed'), [
                         'status' => $upstreamResponse->status(),
-                        'body'   => $upstreamResponse->body(),
+                        'type' => 'prompt_delivery_error',
                     ]);
                     $send(__('core/base::system.alphasky_copilot.task_completed'));
 
@@ -233,6 +235,7 @@ class SystemController extends BaseSystemController
 
                 $stream = $upstreamResponse->toPsrResponse()->getBody();
                 $buffer = '';
+                $forwarded = false;
 
                 while (! $stream->eof()) {
                     $chunk = $stream->read(1);
@@ -270,10 +273,12 @@ class SystemController extends BaseSystemController
                             }
                         }
                         $send($message, array_merge($payload, ['surveys_id' => $surveysId]));
+                        $forwarded = true;
                     }
                 }
+                $send('', ['type' => $forwarded ? 'prompt_stream_closed' : 'prompt_delivery_error']);
             } catch (Throwable $exception) {
-                $send(__('core/base::system.alphasky_copilot.execution_error', ['message' => $exception->getMessage()]));
+                $send(__('core/base::system.alphasky_copilot.execution_error', ['message' => $exception->getMessage()]), ['type' => 'prompt_delivery_error']);
                 $send(__('core/base::system.alphasky_copilot.task_completed'));
             }
         }, 200, [
