@@ -25,23 +25,19 @@ final class DesignSettingsExtensions
    $rules[\Alphasky\Slug\Facades\SlugHelper::getSettingKey('slug_turn_off_automatic_url_translation_into_latin')]=['in:0,1'];
    $groups['permalinks']=['rules'=>$rules,'fields'=>array_keys($rules),'confirmation'=>true];
   }
-  $templates = $descriptions = $templateBodies = [];
+  $templates = $descriptions = [];
+  $hasTemplates = false;
   foreach(\Alphasky\Base\Facades\EmailHandler::getTemplates()as$type=>$modules)foreach($modules as$module=>$data)foreach($data['templates']??[]as$name=>$template){
+   $hasTemplates = true;
    $subject = get_setting_email_subject_key($type, $module, $name);
    $status = get_setting_email_status_key($type, $module, $name);
-   $templates[$subject] = ['nullable','string','max:500'];
-   $templates[$status] = ['in:0,1'];
+   if (!empty($template['subject'])) $templates[$subject] = ['nullable','string','max:500'];
+   if (!empty($template['can_off'])) $templates[$status] = ['in:0,1'];
    $label = isset($template['title']) ? trans($template['title']) : \Illuminate\Support\Str::headline($name);
-   if (\Illuminate\Support\Facades\Route::has('settings.email.template.edit')) {
-    $templateBodies[$type.'_'.$module.'_'.$name.'_content'] = [
-     'label' => $label.' — '.trans('core/setting::setting.email.content'),
-     'url' => route('settings.email.template.edit', [$type, $module, $name], false),
-    ];
-   }
    $descriptions[$subject] = ['label' => $label.' — '.trans('core/setting::setting.email.subject'), 'display_value' => get_setting_email_subject($type,$module,$name)];
    $descriptions[$status] = ['label' => $label.' — '.trans('core/base::tables.status'), 'display_value' => get_setting_email_status($type,$module,$name)];
   }
-  if($templates)$groups['email-templates']=['rules'=>$templates,'fields'=>array_keys($templates),'descriptions'=>$descriptions,'manual_fields'=>$templateBodies,'confirmation'=>true];
+  if($hasTemplates)$groups['email-templates']=['rules'=>$templates,'fields'=>array_keys($templates),'descriptions'=>$descriptions,'confirmation'=>true];
   return $groups;
  }
  private static function pluginRules():array
@@ -97,14 +93,14 @@ final class DesignSettingsExtensions
  public static function protectedSettings():array
  {
   return [
-   ['id'=>'email-credentials','path'=>'settings/email','reason'=>'Use the private admin form for SMTP/provider secrets; do not ask for them in AI chat.'],
-   ['id'=>'storage-credentials','path'=>'settings/media','reason'=>'Use the private admin form for storage credentials and driver migration.'],
+   ['id'=>'email-credentials','path'=>'settings/email','reason'=>'Use Runure Site settings → Email or the private CMS form for write-only credentials. Never ask for them in chat.'],
+   ['id'=>'storage-credentials','path'=>'settings/media','reason'=>'Use Runure Site settings → Media for the active storage connection. Storage driver selection remains in the CMS.'],
    ['id'=>'custom-code','path'=>'settings/admin-appearance','reason'=>'Custom JS/CSS and executable templates require code review.'],
-   ['id'=>'email-template-content','path'=>'settings/email/templates','reason'=>'Individual template source and variables require template review; branding is editable via email-branding.'],
+   ['id'=>'email-template-content','path'=>'settings/email/templates','reason'=>'Email templates have registered editing, preview and restore operations. Preserve required variables.'],
    ['id'=>'security','path'=>'system/security','reason'=>'Environment-managed security diagnostics; do not rewrite environment files.'],
    ['id'=>'cronjob','path'=>'system/cronjob','reason'=>'Host-managed scheduler; not a writable CMS setting.'],
-   ['id'=>'api-credentials','path'=>'settings/api','reason'=>'API keys and Firebase credentials use the private settings form. API switches are supported separately.'],
-   ['id'=>'indexnow','path'=>'settings/sitemap','reason'=>'IndexNow credential generation and external submission require their admin action.'],
+   ['id'=>'api-credentials','path'=>'settings/api','reason'=>'Enter the site API key in the private settings form. Firebase service credentials remain in the CMS.'],
+   ['id'=>'indexnow','path'=>'settings/sitemap','reason'=>'Use the registered operations for IndexNow generation, file creation and submission.'],
   ];
  }
 }

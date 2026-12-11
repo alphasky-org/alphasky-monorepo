@@ -47,6 +47,13 @@ final class CopilotSettings
         return $context;
     }
 
+    private static function writes(array $plan): bool
+    {
+        return $plan['action'] === 'settings.operation'
+            ? !NativeSettingsActions::definition($plan['operation'])['read_only']
+            : in_array($plan['action'], self::WRITES, true);
+    }
+
     private function proposals(): Repository
     {
         // Activating a plugin clears Laravel's default cache, including other admins' pending proposals.
@@ -68,7 +75,7 @@ final class CopilotSettings
             throw new RuntimeException('invalid_settings_plan');
         }
         (new DesignSettings())->authorizeForAdmin($actor, $plan);
-        $write = in_array($plan['action'], self::WRITES, true);
+        $write = self::writes($plan);
         $packages = $event['dependency_packages'] ?? [];
         if (!is_array($packages) || (!$write && $packages)) {
             throw new RuntimeException('invalid_settings_plan');
@@ -79,7 +86,7 @@ final class CopilotSettings
         $this->proposals()->put($this->cacheKey($actor, $id), ['plan' => $plan, 'packages' => $packages], now()->addMinutes(15));
 
         return ['type' => 'site_settings_plan', 'request_id' => $id, 'requires_confirmation' => $write,
-            'preview' => array_intersect_key($plan, array_flip(['action','group','values','name','include_media','subject','fields','title','content','module','resource'])),
+            'preview' => array_intersect_key($plan, array_flip(['action','operation','parameters','group','values','name','include_media','subject','fields','title','content','module','resource'])),
             'dependencies' => array_column($packages, 'name')];
     }
 
@@ -90,9 +97,9 @@ final class CopilotSettings
         $service = new DesignSettings();
         $plan = $proposal['plan'];
         $service->authorizeForAdmin($actor, $plan);
-        $write = in_array($plan['action'], self::WRITES, true);
+        $write = self::writes($plan);
         abort_if($write && !$confirmed, 422);
-        if (in_array($plan['action'], ['settings.update','page.create_draft'], true)) {
+        if (in_array($plan['action'], ['settings.update','page.create_draft','settings.operation'], true)) {
             $plan['confirmed'] = $confirmed;
         }
         $packages = $proposal['packages'];

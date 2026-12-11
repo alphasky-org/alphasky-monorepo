@@ -647,12 +647,12 @@
             const preview = event.preview;
             const arabic = document.documentElement.lang.startsWith('ar');
             if (event.requires_confirmation) {
-                const details = Object.entries(preview.values || {}).map(([field, value]) => field + ' = ' + JSON.stringify(value));
+                const details = Object.entries(preview.parameters || preview.values || {}).map(([field, value]) => field + ' = ' + JSON.stringify(value));
                 if (preview.title) details.push(preview.title, preview.content || '');
                 if (preview.name) details.push(preview.name, preview.include_media ? (arabic ? 'مع المرفقات' : 'Include uploads') : (arabic ? 'قاعدة البيانات' : 'Database only'));
                 if (event.dependencies?.length) details.push(event.dependencies.join(', '));
                 const question = arabic ? 'هل تريد تنفيذ التغيير على موقعك؟' : 'Apply this change to your site?';
-                if (!window.confirm([question, preview.group || preview.action, ...details].join('\n'))) {
+                if (!window.confirm([question, preview.operation || preview.group || preview.action, ...details].join('\n'))) {
                     addMessage(arabic ? 'أُلغيت العملية.' : 'Operation cancelled.', 'bot');
                     return;
                 }
@@ -671,9 +671,11 @@
                 if (result.verified !== true) throw new Error();
                 const observation = result.observation;
                 const values = observation?.metrics || observation?.values || observation;
-                const lines = values ? Object.entries(values).map(([field, value]) => field + ': ' +
+                const lines = values ? Object.entries(values).filter(([key]) => !['claim_id','claim_url','edit_url','download_url'].includes(key)).map(([field, value]) => field + ': ' +
                     (typeof value === 'object' ? JSON.stringify(value) : String(value))) : [];
                 const reply = addMessage([arabic ? 'تم التحقق من النتيجة.' : 'Verified on your site.', ...lines].join('\n'), 'bot');
+                if (observation?.download_url) appendAdminLink(reply, observation.download_url, arabic ? 'تنزيل النسخة' : 'Download backup');
+                if (observation?.claim_url) appendAdminLink(reply, observation.claim_url, arabic ? 'عرض رمز الوصول' : 'Reveal access token');
                 if (observation?.edit_url) appendAdminLink(reply, observation.edit_url, arabic ? 'فتح المسودة' : 'Open draft');
             } catch {
                 addMessage(arabic ? 'تعذّر تأكيد النتيجة. راجع القسم في لوحة الموقع قبل إعادة الطلب.' : 'Could not verify the result. Check the site dashboard before retrying.', 'bot');

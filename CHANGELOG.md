@@ -1,3 +1,9 @@
+## 1.20.0
+
+- Run registered CMS settings operations from the site owner's application and Copilot with actor permissions, explicit confirmation and retry receipts. Cover site languages, email tests and editable template text, device notifications, indexing, backups and site maintenance.
+- Use write-only private connection fields for the current storage and mail configuration. Keep provider selection, admin UI language, Firebase credentials and custom executable code in the native settings screens.
+- Publish the site media selector and safe image upload for setting fields. Align the site's locale choices and registered email template options with their native forms.
+
 ## 1.19.1
 
 - Keep the same operation ID when retrying a Copilot prompt after a connection failure, including the first message in a new conversation. AlphaSky developer wallets can return the earlier receipt without a second AI call or charge.

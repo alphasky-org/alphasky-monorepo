@@ -78,7 +78,13 @@ class SettingServiceProvider extends ServiceProvider implements DeferrableProvid
         $events = $this->app['events'];
 
         $this->app->booted(function (): void {
-            EmailHandler::addTemplateSettings('base', config('core.setting.email', []), 'core');
+            $definitions = config('core.setting.email', []);
+            $testTemplate = $definitions['templates']['test'] ?? null;
+            unset($definitions['templates']['test']);
+            EmailHandler::addTemplateSettings('base', $definitions, 'core');
+            if ($testTemplate) {
+                EmailHandler::addTemplateSettings('setting', array_replace($definitions, ['templates' => ['test' => $testTemplate]]), 'core');
+            }
         });
 
         PanelSectionManager::default()
@@ -121,6 +127,7 @@ class SettingServiceProvider extends ServiceProvider implements DeferrableProvid
 
             $this->app->afterResolving(Schedule::class, function (Schedule $schedule): void {
                 rescue(function () use ($schedule): void {
+                    $schedule->call([\Alphasky\Base\Supports\WebsiteDesign\SiteThumbnailJob::class, 'resume'])->name('site:resume-thumbnails')->everyMinute();
                     $schedule
                         ->command(CronJobTestCommand::class)
                         ->everyMinute();

@@ -421,6 +421,32 @@ class Language
         return apply_filters('core_available_locales', $languages);
     }
 
+    /** Public-site choices for installations that ship only theme JSON translations. */
+    public static function getSiteLocales(): array
+    {
+        $languages = static::getAvailableLocales();
+        if ($languages) {
+            return $languages;
+        }
+
+        $theme = function_exists('theme_path') ? \Alphasky\Theme\Facades\Theme::getThemeName() : '';
+        $locales = [config('app.locale'), config('app.fallback_locale')];
+        if ($theme && preg_match('/^[a-z0-9_-]+$/iD', $theme)) {
+            foreach ([theme_path($theme.'/lang'), lang_path('vendor/themes/'.$theme)] as $directory) {
+                foreach (glob($directory.'/*.json') ?: [] as $file) {
+                    $locales[] = pathinfo($file, PATHINFO_FILENAME);
+                }
+            }
+        }
+        foreach (array_filter(array_unique($locales)) as $locale) {
+            if (preg_match('/^[a-z]{2,3}(?:[-_][a-z0-9]{2,8}){0,2}$/iD', $locale)) {
+                $languages[$locale] = ['locale'=>$locale, 'name'=>static::getListLanguages()[$locale][2] ?? $locale];
+            }
+        }
+
+        return $languages;
+    }
+
     public static function getListLanguages(): array
     {
         return self::$languages;

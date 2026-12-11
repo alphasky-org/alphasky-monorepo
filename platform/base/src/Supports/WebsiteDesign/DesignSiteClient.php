@@ -12,7 +12,7 @@ final class DesignSiteClient {
  }
  private function http(){return Http::connectTimeout(15)->timeout(1200)->withoutRedirecting()->withHeaders(['X-API-KEY'=>$this->connection['gateway'],'X-Design-Admission'=>$this->connection['admission']??'','X-Design-Time'=>$this->connection['admission_time']??''])->acceptJson();}
  public function request(array $data):array {
-  if(($data['action']??'')==='chat'){$data['site_context']=(new DesignUiBlocks())->inventory();$data['site_context']['settings']=(new DesignSettings())->inventory();$data['site_context']['settings']['public_theme']=ThemeStructure::inventory();$data['site_context']['settings']['site_languages']=SiteLanguages::inventory();
+  if(($data['action']??'')==='chat'){$data['site_context']=(new DesignUiBlocks())->inventory();$settings=new DesignSettings();$data['site_context']['settings']=$settings->asSiteOwner(fn () => $settings->inventory());$data['site_context']['settings']['public_theme']=ThemeStructure::inventory();$data['site_context']['settings']['site_languages']=SiteLanguages::inventory();
    $links=[];
    foreach(['copyright'=>'theme.options','widgets'=>'widgets.index','menus'=>'menus.index','pages'=>'pages.index'] as $key=>$route){
     if(\Illuminate\Support\Facades\Route::has($route))$links[$key]=route($route,[],false);
@@ -39,7 +39,7 @@ final class DesignSiteClient {
   $operation=$this->request($request);
   if(($operation['status']??'')!=='artifact_ready')return $operation;
   $result=$operation['result'];
-  if (in_array($result['settings_plan']['action'] ?? '', ['site.inspect', 'settings.read', 'module.describe', 'page.create_draft'], true)) {
+  if (in_array($result['settings_plan']['action'] ?? '', ['site.inspect', 'settings.read', 'module.describe', 'page.create_draft', 'settings.operation'], true)) {
    try {
     foreach (['brand', 'package', 'dependency_packages', 'page_blocks', 'homepage_shortcode', 'catalog_only'] as $mutation) {
      if (!empty($result[$mutation])) throw new RuntimeException('invalid_settings_artifact');
@@ -50,6 +50,18 @@ final class DesignSiteClient {
     return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>false]);
    }
 
+   if ($result['settings_plan']['action'] === 'settings.operation') {
+    // Keep the preview, actor-bound claim and download on the owner's route. The generator only gets the status.
+    $report = $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true]);
+    $observation = $execution['observation'];
+    $lines = [];
+    foreach ($observation as $key => $value) {
+        if ($key === 'claim_id' || $key === 'segments') continue;
+        $lines[] = $key.' — '.(is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+    $report['result']['site_operation_details'] = mb_substr(implode("\n", $lines), 0, 20000);
+    return $report;
+   }
    return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true,'settings_result'=>$execution['observation']]);
   }
   if(isset($result['brand'])){(new DesignPublisher())->brand($request['brand']);return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true]);}

@@ -31,6 +31,12 @@ class EmailSettingForm extends SettingForm
             ->contentOnly()
             ->setActionButtons(view('core/setting::partials.email.action-buttons', ['form' => $this->getFormOption('id')])->render())
             ->setValidatorClass(EmailSettingRequest::class)
+            ->when((bool) config('core.base.general.managed_mail_url'), function ($form) {
+                return $form->add('email_transport_source', SelectField::class, SelectFieldOption::make()
+                    ->label(trans('core/setting::setting.email.transport_source'))
+                    ->choices(['managed'=>trans('core/setting::setting.email.hosting_mail'), 'custom'=>trans('core/setting::setting.email.custom_mail')])
+                    ->selected(setting('email_transport_source', 'managed')));
+            })
             ->add(
                 'email_driver',
                 SelectField::class,

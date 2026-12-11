@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'delivery_check_title' => 'اختبار إرسال البريد',
+    'delivery_check_description' => 'رسالة التحقق من اتصال البريد في الموقع.',
+    'delivery_check_subject' => 'اختبار إرسال البريد',
     'title' => 'إعدادات',
     'general_setting' => 'الاعدادات العامة',
     'menu' => 'جميع الإعدادات',
@@ -138,6 +141,10 @@ return [
         ],
     ],
     'email' => [
+        'transport_source' => 'طريقة تسليم البريد',
+        'hosting_mail' => 'بريد الاستضافة المُدار',
+        'custom_mail' => 'اتصال بريد مخصّص',
+
         'subject' => 'موضوع',
         'content' => 'محتوى',
         'title' => 'إعداد قالب البريد الإلكتروني',

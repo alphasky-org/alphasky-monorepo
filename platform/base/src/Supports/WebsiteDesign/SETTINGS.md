@@ -1,5 +1,17 @@
 # Website settings JSON actions
 
+## Registered settings operations (1.20.0)
+
+Open Runure → Websites → your website → Site settings. The same capability inventory is available in AlphaSky Copilot. The tenant supplies validated fields, authorized paths and a typed parameter schema for each installed operation. Older tenants continue using their advertised capabilities. The current catalog takes precedence over the versioned examples below.
+
+- The site locale belongs to General. Manage language records and the default content language under Languages. The admin interface locale, storage-provider selector, Firebase service credentials and custom CSS/JavaScript stay in the native CMS.
+- Existing email and storage credentials are write-only. Submit them privately using the website owner bridge. The assistant explains where to enter them and never receives the credential. Only the active storage provider’s settings are relevant.
+- A version 1 operation has an exact registered identifier and its advertised parameters. For example `{"version":1,"action":"settings.operation","operation":"api.device-tokens-stats","parameters":{}}` reads device totals. `{"version":1,"action":"settings.operation","operation":"settings.email.test.send","parameters":{"email":"owner@example.org"}}` proposes an email test. Request confirmation through the application before mutation. A how-to question opens the relevant registered screen and causes no write.
+- Settings → Email templates offers a preview, text editing and restore for registered templates. Dynamic verification variables, markup and link destinations are preserved. A subject or status control appears when permitted by the template definition.
+- Under General, list backups and choose the timestamped archive for restore, delete or download. Under Cache, specify the maintenance operation. Cleanup requires the site feature flag, superuser access and explicit tables. The package updater checks its native preconditions. Security and scheduler checks report the site state.
+- Verify a result in the corresponding native screen or by reading back the field. Mutations require the native permission. Observation and disclosure remain tenant-scoped. Private credential entry, token reveal, backup file download and settings image upload use the owner's authenticated flow.
+
+
 Runure authenticates the member and verifies website ownership before the tenant bridge runs. The website's monorepo client supplies the settings inventory to AlphaSky. The model receives field names and validation constraints only, not current private values. AlphaSky stores the proposal in the existing central conversation/operation tables and returns a `settings_plan` artifact. The tenant installs official dependency packages first, boots a fresh PHP process, applies native validation, writes only requested keys, verifies the result and reports completion.
 
 ## Owner API
@@ -9,22 +21,22 @@ Runure authenticates the member and verifies website ownership before the tenant
 ## JSON examples
 
 ```json
-{"role":"settings","kind":"update_content","requires_confirmation":false,"instruction":"Use Arabic for the admin dashboard","settings":{"version":1,"action":"settings.update","group":"admin-appearance","values":{"admin_appearance_locale":"ar","admin_appearance_locale_direction":"rtl"}}}
+{"role":"settings","kind":"update_content","requires_confirmation":false,"instruction":"Use Arabic for the website","settings":{"version":1,"action":"settings.update","group":"general","values":{"locale":"ar","locale_direction":"rtl"}}}
 ```
 
-The server derives `language` and `language-advanced` dependencies. The catalog installer checks installed/active packages and preserves existing plugins. This changes the admin default language; it does not translate website pages or override a user's own admin-language preference.
+Choose a locale offered by the installed site. Language records and the default content language are managed by the registered language operations.
 
 ```json
 {"role":"settings","kind":"update_content","requires_confirmation":false,"instruction":"Create a database and uploaded-media backup","settings":{"version":1,"action":"backup.create","name":"Owner backup","include_media":true}}
 ```
 
-The server derives the `backup` dependency. Success requires actual database/media archive files. This is a database/media backup, not a complete source/server backup. Restore and deletion are not automatic actions.
+The server derives the `backup` dependency. Success requires actual database/media archive files. This is a database/media backup, not a complete source/server backup. Restore and deletion require selecting an existing archive, native permission and explicit confirmation.
 
 ## Registry and limits
 
 Built-in groups: general, admin-appearance, cache, datatables, phone-number, media presentation/processing, email sender identity. Each uses its existing CMS FormRequest rules. General and email changes require explicit confirmation. Current values are captured centrally as `expected`; stale writes fail. UUID receipts prevent a repeated operation from creating another backup. An interrupted applying receipt requires reconciliation instead of blind retry.
 
-Additional reviewed plugins register groups through `website_design_settings_registry` with a FormRequest class and explicit field allowlist. Settings absent from this registry—including storage credentials, SMTP secrets, executable custom CSS/JS, template code, destructive maintenance and plugin-specific settings without adapters—must go to capability review. Do not claim every CMS setting is currently executable. Never pass arbitrary setting keys, controllers, shell commands or PHP supplied by the model.
+Additional reviewed plugins register groups through `website_design_settings_registry` with a FormRequest class and explicit field allowlist. Credential changes use the private owner form. Registered template and maintenance commands use the operation adapters. An unknown field or operation requires capability review. Do not claim every CMS setting is currently executable. Never pass arbitrary setting keys, controllers, shell commands or PHP supplied by the model.
 
 Release 1.9.0. Source deployment must advance Git to the release rather than copying files over an older checkout.
 
@@ -35,7 +47,7 @@ Release 1.9.0. Source deployment must advance Git to the release rather than cop
 
 Registered email template subjects/status are discovered from EmailHandler. Subjects accept plain text only. Email-rule lists use the same JSON string format as the admin tag inputs: `[{"value":"example.com"}]`. Tracking permits GA4 (`G-...`) and GTM (`GTM-...`) identifiers only and always requires confirmation. Permalink prefixes derive from registered SlugHelper models; updates propagate to slug rows and dispatch the standard event.
 
-No secrets are included in the inventory. `protected_settings` reports manual/private configuration routes and reasons: email/storage/API credentials, environment security and cron, executable custom code/template source, IndexNow actions, destructive restore/delete. Never tell a user these have been executed by a settings patch.
+The inventory provides private field names and registered operation descriptors. Enter credentials on the private owner form. For environment security and cron, the assistant can read the current status. A successful settings patch confirms only the submitted fields.
 
 ### Read settings and site measurements
 

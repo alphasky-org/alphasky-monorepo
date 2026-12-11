@@ -5,39 +5,27 @@ namespace Alphasky\Setting\Http\Controllers;
 use Alphasky\Base\Facades\EmailHandler;
 use Alphasky\Base\Http\Controllers\BaseController;
 use Alphasky\Setting\Http\Requests\EmailSendTestRequest;
-use Exception;
+use Throwable;
 
 class EmailTestController extends BaseController
 {
     public function __invoke(EmailSendTestRequest $request)
     {
         try {
-            $content = file_get_contents(core_path('setting/resources/email-templates/test.tpl'));
+            $id = $request->input('template') ?: 'core.setting.test';
+            $parts = is_string($id) ? explode('.', $id) : [];
+            if (count($parts) !== 3) abort(422);
+            [$type, $module, $template] = $parts;
+            $registered = EmailHandler::getTemplates()[$type][$module]['templates'][$template] ?? null;
+            if (! $registered) abort(422);
+            // Layout fragments have no subject. Send them as part of the registered test message.
+            if (empty($registered['subject'])) [$type, $module, $template] = ['core', 'setting', 'test'];
+            $sent = EmailHandler::setModule($module)->sendUsingTemplate($template, $request->input('email'), [], true, $type);
+            if (! $sent) abort(422);
 
-            if ($template = $request->input('template')) {
-                [$type, $module, $template] = explode('.', $template);
-
-                if ($type && $module && $template) {
-                    $content = get_setting_email_template_content($type, $module, $template);
-                }
-            }
-
-            EmailHandler::send(
-                $content,
-                'Test',
-                $request->input('email'),
-                [],
-                true
-            );
-
-            return $this
-                ->httpResponse()
-                ->setMessage(trans('core/setting::setting.test_email_send_success'));
-        } catch (Exception $exception) {
-            return $this
-                ->httpResponse()
-                ->setError()
-                ->setMessage($exception->getMessage());
+            return $this->httpResponse()->setMessage(trans('core/setting::setting.test_email_send_success'));
+        } catch (Throwable $exception) {
+            return $this->httpResponse()->setError()->setMessage($exception->getMessage());
         }
     }
 }

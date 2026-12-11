@@ -16,13 +16,16 @@ final class DesignSettings
     {
         $groups = [
             'general' => ['request'=>'GeneralSettingRequest','fields'=>['admin_email','time_zone','cms_only_backend_mode','locale','locale_direction','redirect_404_to_homepage','enable_send_error_reporting_via_email']],
-            'admin-appearance' => ['request'=>'AdminAppearanceRequest','fields'=>['login_screen_backgrounds','admin_logo','admin_logo_max_height','admin_favicon','admin_favicon_type','admin_title','admin_appearance_locale','admin_appearance_locale_direction','rich_editor','enable_page_visual_builder','admin_appearance_layout','show_admin_bar','show_theme_guideline_link','admin_appearance_show_menu_item_icon','admin_appearance_show_get_started','admin_appearance_container_width','admin_primary_font','admin_primary_color','admin_secondary_color','admin_heading_color','admin_text_color','admin_link_color','admin_link_hover_color']],
+            'admin-appearance' => ['request'=>'AdminAppearanceRequest','fields'=>['login_screen_backgrounds','admin_logo','admin_logo_max_height','admin_favicon','admin_favicon_type','admin_title','rich_editor','enable_page_visual_builder','admin_appearance_layout','show_admin_bar','show_theme_guideline_link','admin_appearance_show_menu_item_icon','admin_appearance_show_get_started','admin_appearance_container_width','admin_primary_font','admin_primary_color','admin_secondary_color','admin_heading_color','admin_text_color','admin_link_color','admin_link_hover_color']],
             'cache' => ['request'=>'CacheSettingRequest','fields'=>['cache_admin_menu_enable','enable_cache_site_map','cache_front_menu_enabled','cache_user_avatar_enabled','shortcode_cache_enabled','widget_cache_enabled','plugin_cache_enabled','cache_time_site_map','shortcode_cache_ttl','widget_cache_ttl']],
             'datatables' => ['request'=>'DataTableSettingRequest','fields'=>['datatables_default_show_column_visibility','datatables_default_show_export_button','datatables_default_enable_responsive','datatables_pagination_type']],
             'phone-number' => ['request'=>'PhoneNumberSettingRequest','fields'=>['phone_number_enable_country_code','phone_number_available_countries','phone_number_min_length','phone_number_max_length']],
             'media' => ['request'=>'MediaSettingRequest','fields'=>['media_folders_can_add_watermark','media_image_processing_library','media_turn_off_automatic_url_translation_into_latin','media_use_original_name_for_file_path','media_keep_original_file_size_and_quality','media_image_quality','media_default_placeholder_image','max_upload_filesize','media_chunk_enabled','media_chunk_size','media_max_file_size','media_watermark_enabled','media_watermark_source','media_watermark_size','media_watermark_opacity','media_watermark_position','media_watermark_position_x','media_watermark_position_y','media_thumbnail_crop_position','media_convert_image_to_webp','media_enable_thumbnail_sizes','media_reduce_large_image_size','media_image_max_width','media_image_max_height','media_convert_file_name_to_uuid']],
             'email' => ['request'=>'EmailSettingRequest','fields'=>['email_from_name','email_from_address','email_default_locale']],
         ];
+        foreach (['media', 'email'] as $id) {
+            $groups[$id]['fields'] = [...$groups[$id]['fields'], ...SiteConnectionSettings::publicFields($id)];
+        }
         foreach (array_keys(\Alphasky\Media\Facades\RvMedia::getSizes()) as $size) {
             $groups['media']['fields'][] = "media_sizes_{$size}_width";
             $groups['media']['fields'][] = "media_sizes_{$size}_height";
@@ -40,12 +43,16 @@ final class DesignSettings
         $class = $group['request'];
         if (!str_contains($class, '\\')) $class = 'Alphasky\\Setting\\Http\\Requests\\'.$class;
         $request = new $class(); $request->replace($values);
-        return apply_filters('core_request_rules', $request->rules(), $request);
+        return SiteConnectionSettings::rules($group['id'], apply_filters('core_request_rules', $request->rules(), $request));
     }
 
     private function current(array $group, string $key, mixed $rules): mixed
     {
         $value = setting($group['storage'] === 'theme_options' ? ThemeOption::getCurrentOptionKey($key) : $key);
+        if ($key === 'email_sendmail_path' && !in_array($value, SiteConnectionSettings::SENDMAIL, true)) {
+            // Existing custom commands can contain arguments that do not belong in the remote catalog.
+            return null;
+        }
         $rules = Arr::wrap($rules);
         if (in_array('array', $rules, true) && is_string($value)) return json_decode($value, true) ?: [];
         return $value;
@@ -64,14 +71,28 @@ final class DesignSettings
                 $manual[$key] = SettingsFieldCatalog::manual($key, $field);
             }
             foreach ($rules as $key => $validation) {
-                if (str_contains($key, '.') || str_contains($key, '*')) {
+                if (str_contains($key, '.') || str_contains($key, '*') || SiteConnectionSettings::omitted($id, $key)
+                    || in_array($key, SiteConnectionSettings::privateFields($id), true)) {
                     continue;
                 }
-                if (!in_array($key, $group['fields'], true) || (!($id === 'email-templates' && isset($group['descriptions'][$key]) && preg_match('/_(subject|status)$/D', $key)) && SettingsFieldCatalog::sensitive($key))) {
+                if (!in_array($key, $group['fields'], true) || (!($id === 'email-templates' && isset($group['descriptions'][$key]) && preg_match('/_(subject|status)$/D', $key)) && SettingsFieldCatalog::sensitive($key) && $key !== 'email_sendmail_path')) {
                     $manual[$key] = SettingsFieldCatalog::manual($key, $controls[$key] ?? []);
                     continue;
                 }
                 $description = $group['descriptions'][$key] ?? $controls[$key] ?? [];
+                if ($id === 'tracking' && $key === 'google_tag_manager_type') {
+                    $description['options'] = array_intersect_key($description['options'] ?? [], array_flip(['gtm','id']));
+                }
+                if ($key === 'email_log_channel') {
+                    $description['options'] = array_intersect_key($description['options'] ?? [], array_flip(['single','daily']));
+                }
+                if ($key === 'email_sendmail_path') {
+                    $description['options'] = array_combine(SiteConnectionSettings::SENDMAIL, SiteConnectionSettings::SENDMAIL);
+                    unset($description['hint']);
+                    if (!in_array($description['display_value'] ?? null, SiteConnectionSettings::SENDMAIL, true)) {
+                        $description['display_value'] = null;
+                    }
+                }
                 $fields[$key] = SettingsFieldCatalog::field($key, Arr::wrap($validation), $description);
                 if (in_array('in:', $fields[$key]['rules'], true)) {
                     // The installed form has no available choices (for example, no site locales).
@@ -99,6 +120,7 @@ final class DesignSettings
             $out[$id] = Arr::only($group, ['title','route','url','permission','read_permission','storage','installed']) + [
                 'fields' => $fields,
                 'manual_fields' => $manual,
+                'private_fields' => SiteConnectionSettings::describePrivateFields($id, $group),
                 'native_actions' => NativeSettingsActions::forGroup($id, $group['url']),
                 'requires_confirmation' => $group['confirmation'] ?? in_array($id, ['general','email'], true),
                 'dependencies' => $group['dependencies'] ?? [],
@@ -106,6 +128,7 @@ final class DesignSettings
         }
         $actions = [
             'settings.read' => ['read_only' => true],
+            'settings.operation' => ['operations_from' => 'groups.native_actions'],
             'site.inspect' => ['subjects' => SiteInspection::subjects(), 'read_only' => true],
             'backup.create' => ['requires' => ['backup'], 'scope' => 'Database and uploaded media, not server configuration or source code.'],
         ];
@@ -128,6 +151,7 @@ final class DesignSettings
         }
         $keys = match ($plan['action'] ?? '') {
             'settings.read' => ['group', 'fields'],
+            'settings.operation' => ['operation','parameters','confirmed'],
             'site.inspect' => ['subject'],
             'module.describe' => ['module', 'resource'],
             'page.create_draft' => ['title', 'content', 'confirmed'],
@@ -137,6 +161,9 @@ final class DesignSettings
         };
         if (array_diff(array_keys($plan), ['action', 'version', ...$keys])) {
             throw new RuntimeException('invalid_settings_plan');
+        }
+        if ($plan['action'] === 'settings.operation') {
+            NativeSettingsActions::validate($plan);
         }
         if ($plan['action'] === 'settings.read') {
             $fields = $plan['fields'] ?? null;
@@ -180,6 +207,10 @@ final class DesignSettings
         if (isset($plan['group']) && !$group) {
             throw new RuntimeException('unsupported_settings_group');
         }
+        if ($plan['action'] === 'settings.operation') {
+            NativeSettingsActions::authorize($actor, $plan['operation']);
+            return;
+        }
         $permissions = match ($plan['action']) {
             'settings.read' => [$group['read_permission'] ?? $group['permission'] ?? 'superuser'],
             'settings.update' => [$group['permission'] ?? 'superuser'],
@@ -192,9 +223,6 @@ final class DesignSettings
             $plugins = $group['dependencies'] ?? [];
             if ($plan['action'] === 'backup.create') {
                 $plugins[] = 'backup';
-            }
-            if (isset($plan['values']['admin_appearance_locale'])) {
-                $plugins = [...$plugins, 'language', 'language-advanced'];
             }
             foreach ($plugins as $plugin) {
                 if (!is_plugin_active($plugin)) {
@@ -249,6 +277,19 @@ final class DesignSettings
     {
         self::validateEnvelope($plan);
         $this->validateOperationId($operation);
+        if ($plan['action'] === 'settings.operation') {
+            return $this->asDashboardUser($actor, function (User $user) use ($operation, $plan) {
+                NativeSettingsActions::authorize($user, $plan['operation']);
+                if (NativeSettingsActions::definition($plan['operation'])['read_only']) {
+                    return NativeSettingsActions::run($user, $operation, $plan);
+                }
+                if (($plan['confirmed'] ?? false) !== true) throw new RuntimeException('settings_confirmation_required');
+                $parameters = $plan['parameters'];
+                ksort($parameters);
+                $hash = hash('sha256', json_encode(['native-operation-v1', $user->getKey(), $plan['operation'], $parameters], JSON_THROW_ON_ERROR));
+                return $this->writeOnce($operation, $hash, fn () => $plan, $user);
+            });
+        }
         if (in_array($plan['action'], ['module.describe', 'site.inspect', 'settings.read'], true)) {
             $observation = match ($plan['action']) {
                 'module.describe' => $this->asDashboardUser($actor, fn (User $user) => (new ModuleInspection())->describe($plan['module'], $plan['resource'], $user)),
@@ -277,6 +318,13 @@ final class DesignSettings
         }, null);
     }
 
+    /** A private receipt contains only names and a keyed fingerprint, never submitted values. */
+    public function applyPrivateSettings(string $operation, string $fingerprint, \Closure $prepare, \Closure $store): array
+    {
+        $this->validateOperationId($operation);
+        return $this->writeOnce($operation, 'private-v1:'.$fingerprint, $prepare, null, $store);
+    }
+
     private function validateOperationId(string $operation): void
     {
         if (!preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $operation)) {
@@ -284,7 +332,7 @@ final class DesignSettings
         }
     }
 
-    private function writeOnce(string $operation, string $hash, \Closure $prepare, ?User $actor): array
+    private function writeOnce(string $operation, string $hash, \Closure $prepare, ?User $actor, ?\Closure $privateWrite = null): array
     {
         $root = storage_path('app/private/design-settings');
         if (!is_dir($root) && !@mkdir($root, 0700, true) && !is_dir($root)) {
@@ -306,13 +354,22 @@ final class DesignSettings
 
             setting()->load(true);
             $plan = $prepare();
+            if ($privateWrite !== null) {
+                $this->writeReceipt($file, ['hash'=>$hash,'status'=>'applying','fields'=>$plan['fields']]);
+                $result = DB::transaction($privateWrite);
+                $this->writeReceipt($file, ['hash'=>$hash,'status'=>'completed','result'=>$result]);
+                return $result;
+            }
             self::validateEnvelope($plan);
             if ($plan['action'] === 'settings.update') {
                 $this->validateUpdate($plan);
             }
-            $this->writeReceipt($file, ['hash'=>$hash, 'status'=>'applying', 'plan'=>$plan]);
+            // Receipts identify native operations without recording messages or editable template text.
+            $audit = $plan['action'] === 'settings.operation' ? Arr::only($plan,['version','action','operation']) : $plan;
+            $this->writeReceipt($file, ['hash'=>$hash, 'status'=>'applying', 'plan'=>$audit]);
             $result = match ($plan['action']) {
-                'backup.create' => $this->backup($plan),
+                'settings.operation' => $this->asDashboardUser($actor, fn (User $user) => NativeSettingsActions::run($user, $operation, $plan)),
+                'backup.create' => $this->createBackup($plan),
                 'settings.update' => DB::transaction(fn () => $this->update($plan)),
                 'page.create_draft' => ['verified'=>true, 'action'=>'page.create_draft', 'observation'=>$this->asDashboardUser($actor, fn (User $user) => (new DraftPage())->create($plan, $user))],
             };
@@ -340,7 +397,12 @@ final class DesignSettings
     }
 
     /** Native tables and content hooks consult the current web user, including in a signed tenant worker. */
-    private function asDashboardUser(?User $actor, callable $callback): mixed
+    public function asSiteOwner(callable $callback): mixed
+    {
+        return $this->asDashboardUser(null, $callback);
+    }
+
+    public function asDashboardUser(?User $actor, callable $callback): mixed
     {
         $actor ??= User::query()->where('super_user', true)
             ->whereHas('activations', fn ($query) => $query->where('completed', true))->orderBy('id')->firstOrFail();
@@ -376,18 +438,16 @@ final class DesignSettings
             $selected[$key]=$rules[$key];
             foreach($rules as $name=>$rule)if(str_starts_with($name,$key.'.'))$selected[$name]=$rule;
         }
+        if ($plan['group'] === 'media') {
+            $data['media_driver'] = \Alphasky\Media\Facades\RvMedia::getMediaDriver();
+        }
         Validator::make(array_replace($data,$plan['values']),$selected)->validate();
         if ($group['storage'] === 'theme_options') {
             ThemeSettingsGroup::validateRepeaters($plan['values']);
         }
+        SiteConnectionSettings::validate($plan['group'], $plan['values'], $data);
         DesignSettingsExtensions::validate($plan['group'],$plan['values'],$data);
         array_walk_recursive($plan['values'],static function($value){if(is_string($value)&&preg_match('/[\x00<>]/u',$value))throw new RuntimeException('invalid_settings_text');});
-        if(isset($plan['values']['admin_appearance_locale'])){
-            $locale=$plan['values']['admin_appearance_locale'];
-            if(!preg_match('/^[a-z]{2,3}(?:[_-][A-Za-z0-9]{2,8}){0,2}$/D',$locale))throw new RuntimeException('invalid_admin_locale');
-            if(!isset($plan['values']['admin_appearance_locale_direction']))throw new RuntimeException('locale_direction_required');
-            foreach(['language','language-advanced']as$name)if(!is_plugin_active($name))throw new RuntimeException('settings_dependency_missing');
-        }
     }
 
     private function update(array $plan): array
@@ -397,15 +457,6 @@ final class DesignSettings
             $key = \Alphasky\Slug\Facades\SlugHelper::getSettingKey('public_single_ending_url');
             if (isset($values[$key])) {
                 $values[$key] = ltrim((string)$values[$key], '.');
-            }
-        }
-        if (isset($values['admin_appearance_locale'])) {
-            $locale = $values['admin_appearance_locale'];
-            if (!is_dir(lang_path($locale)) && !is_file(lang_path($locale.'.json'))) {
-                (new \Alphasky\Base\Services\DownloadLocaleService())->handle($locale, false);
-                if (!is_dir(lang_path($locale)) && !is_file(lang_path($locale.'.json'))) {
-                    throw new RuntimeException('admin_translation_unavailable');
-                }
             }
         }
         if ($plan['group'] === 'theme-appearance') {
@@ -422,6 +473,10 @@ final class DesignSettings
             }
             return ['verified' => true, 'action' => 'settings.update', 'group' => $plan['group'], 'fields' => array_keys($values)];
         }
+        if ($plan['group'] === 'email' && array_key_exists('email_host', $values) && setting('email_credentials_host') === null) {
+            // Keep current credentials bound to their original host until a new pair is entered privately.
+            setting()->set('email_credentials_host', (string) setting('email_host', config('mail.mailers.smtp.host')));
+        }
         do_action('core_before_update_settings',$values,'');
         foreach($values as$key=>$value)setting()->set($key,is_array($value)?json_encode($value,JSON_THROW_ON_ERROR):(string)$value,true);
         setting()->save();
@@ -433,7 +488,7 @@ final class DesignSettings
         return ['verified'=>true,'action'=>'settings.update','group'=>$plan['group'],'fields'=>array_keys($values)];
     }
 
-    private function backup(array $plan): array
+    public function createBackup(array $plan): array
     {
         if(!is_plugin_active('backup')||!class_exists(\Alphasky\Backup\Supports\Backup::class))throw new RuntimeException('backup_dependency_missing');
         Validator::make($plan,['name'=>'required|string|max:120','include_media'=>'required|boolean'])->validate();

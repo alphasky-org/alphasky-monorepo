@@ -13,6 +13,7 @@ class EmailSettingRequest extends Request
         $mailDriver = $this->input('email_driver');
 
         return apply_filters('cms_email_settings_validation_rules', [
+            ...(config('core.base.general.managed_mail_url') ? ['email_transport_source' => ['sometimes','required','in:managed,custom']] : []),
             'email_driver' => ['required', 'in:smtp,mailgun,ses,postmark,resend,sendgrid,log,array,sendmail'],
             'email_from_name' => ['required', 'string', 'max:150'],
             'email_from_address' => ['required', new EmailRule(), 'min:6', 'max:150'],

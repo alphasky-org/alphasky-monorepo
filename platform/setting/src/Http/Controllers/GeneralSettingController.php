@@ -26,7 +26,7 @@ class GeneralSettingController extends SettingController
         ]);
 
         $locale = $request->input('locale');
-        if ($locale && array_key_exists($locale, Language::getAvailableLocales())) {
+        if ($locale && array_key_exists($locale, Language::getSiteLocales())) {
             session()->put('site-locale', $locale);
         }
 

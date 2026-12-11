@@ -737,7 +737,7 @@ class HookServiceProvider extends ServiceProvider
         $this->app['events']->listen(RenderingTheme::class, RenderingThemeListener::class);
 
         GeneralSettingForm::extend(function (GeneralSettingForm $form): void {
-            $availableLocales = Language::getAvailableLocales();
+            $availableLocales = Language::getSiteLocales();
 
             $form
                 ->when(! empty($availableLocales), function (FormAbstract $form) use ($availableLocales): void {
@@ -784,7 +784,7 @@ class HookServiceProvider extends ServiceProvider
             if ($request instanceof GeneralSettingRequest) {
                 $rules = [
                     ...$rules,
-                    'locale' => ['sometimes', Rule::in(array_keys(Language::getAvailableLocales()))],
+                    'locale' => ['sometimes', Rule::in(array_keys(Language::getSiteLocales()))],
                     'locale_direction' => ['sometimes', 'in:ltr,rtl'],
                     'redirect_404_to_homepage' => [new OnOffRule()],
                 ];

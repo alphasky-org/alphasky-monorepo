@@ -35,7 +35,7 @@ class MailConfigServiceProvider extends ServiceProvider
                     return;
                 }
 
-                if ($config->get('core.base.general.managed_mail_url')) {
+                if (\Alphasky\Base\Supports\ManagedMail::enabled()) {
                     $config->set('mail.default', 'managed');
                     $config->set('mail.mailers.managed', ['transport' => 'managed']);
                     $configured = true;
@@ -62,6 +62,9 @@ class MailConfigServiceProvider extends ServiceProvider
 
                 switch ($mailDriver) {
                     case 'smtp':
+                        $smtpHost = $setting->get('email_host', $config->get('mail.mailers.smtp.host'));
+                        $boundHost = $setting->get('email_credentials_host');
+                        $credentialsMatch = $boundHost === null || strcasecmp((string)$boundHost, (string)$smtpHost) === 0;
                         $encryption = strtolower((string) $setting->get('email_encryption'));
                         $scheme = match ($encryption) {
                             'ssl' => 'smtps',
@@ -71,15 +74,16 @@ class MailConfigServiceProvider extends ServiceProvider
 
                         $config->set([
                             'mail.mailers.smtp' => array_merge($config->get('mail.mailers.smtp'), [
-                                'transport' => 'smtp',
+                                'transport' => $boundHost !== null ? 'public-smtp' : 'smtp',
                                 'scheme' => $scheme,
-                                'host' => $setting->get('email_host', $config->get('mail.mailers.smtp.host')),
+                                'host' => $smtpHost,
                                 'port' => (int) $setting->get('email_port', $config->get('mail.mailers.smtp.port')),
-                                'username' => $setting->get('email_username', $config->get('mail.mailers.smtp.username')),
-                                'password' => $setting->get('email_password', $config->get('mail.mailers.smtp.password')),
+                                'username' => $credentialsMatch ? $setting->get('email_username', $boundHost === null ? $config->get('mail.mailers.smtp.username') : null) : null,
+                                'password' => $credentialsMatch ? $setting->get('email_password', $boundHost === null ? $config->get('mail.mailers.smtp.password') : null) : null,
                                 'local_domain' => $setting->get('email_local_domain') ?: null,
                                 'auth_mode' => null,
-                                'verify_peer' => false,
+                                'verify_peer' => $boundHost !== null || (bool) $config->get('mail.mailers.smtp.verify_peer', false),
+                                'require_tls' => $boundHost !== null || (bool) $config->get('mail.mailers.smtp.require_tls', false),
                             ]),
                         ]);
 
@@ -156,6 +160,23 @@ class MailConfigServiceProvider extends ServiceProvider
 
                         break;
                 }
+            });
+
+            Mail::extend('public-smtp', function (array $config) {
+                $name = $config['host'];
+                $address = \Alphasky\Base\Supports\WebsiteDesign\SiteConnectionSettings::publicSmtpAddress($name);
+                $transport = $this->app->make(MailManager::class)->createSymfonyTransport([
+                    ...$config, 'transport'=>'smtp', 'host'=>str_contains($address, ':') ? '['.$address.']' : $address,
+                    'require_tls'=>true, 'verify_peer'=>true,
+                ]);
+                $stream = $transport->getStream();
+                $options = $stream->getStreamOptions();
+                $options['ssl']['peer_name'] = $name;
+                $options['ssl']['verify_peer_name'] = true;
+                $options['ssl']['verify_peer'] = true;
+                $stream->setStreamOptions($options);
+
+                return $transport;
             });
 
             Mail::extend('managed', function () {

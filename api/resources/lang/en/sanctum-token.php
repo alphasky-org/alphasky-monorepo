@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'reveal_once' => 'Reveal access token once',
     'name' => 'Sanctum Token',
     'create' => 'New Sanctum Token',
     'abilities' => 'Abilities',

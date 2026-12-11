@@ -1,6 +1,7 @@
 <?php
 
 use Alphasky\Base\Facades\BaseHelper;
+use Alphasky\Base\Facades\EmailHandler;
 use Alphasky\Setting\Facades\Setting;
 use Alphasky\Setting\Supports\SettingStore;
 use Illuminate\Support\Collection;
@@ -36,10 +37,28 @@ if (! function_exists('get_admin_email')) {
     }
 }
 
+if (! function_exists('get_default_email_template_path')) {
+    function get_default_email_template_path(string $type, string $module, string $template): string
+    {
+        foreach ([$type, $module, $template] as $identifier) {
+            if (! preg_match('/^[a-zA-Z0-9_-]+$/D', $identifier)) return '';
+        }
+        $relative = $module . '/resources/email-templates/' . $template . '.tpl';
+        $legacy = platform_path($type . '/' . $relative);
+        if (is_file($legacy)) return $legacy;
+        return match ($type) {
+            'core' => core_path($relative),
+            'packages' => package_path($relative),
+            default => $legacy,
+        };
+    }
+}
+
 if (! function_exists('get_setting_email_template_content')) {
     function get_setting_email_template_content(string $type, string $module, string $templateKey): string
     {
-        $defaultPath = platform_path($type . '/' . $module . '/resources/email-templates/' . $templateKey . '.tpl');
+        $defaultPath = get_default_email_template_path($type, $module, $templateKey);
+        if ($defaultPath === '') return '';
         $storagePath = get_setting_email_template_path($module, $templateKey);
 
         if ($storagePath != null && File::exists($storagePath)) {
@@ -71,15 +90,13 @@ if (! function_exists('get_setting_email_subject_key')) {
 if (! function_exists('get_setting_email_subject')) {
     function get_setting_email_subject(string $type, string $module, string $templateKey): string
     {
-        return setting(
-            get_setting_email_subject_key($type, $module, $templateKey),
-            trans(
-                config(
-                    $type . '.' . $module . '.email.templates.' . $templateKey . '.subject',
-                    ''
-                )
-            )
-        );
+        $template = EmailHandler::getTemplateData($type, $module, $templateKey);
+        if (is_array($template) && empty($template['subject'])) {
+            return '';
+        }
+        $subject = $template['subject'] ?? config("$type.$module.email.templates.$templateKey.subject", '');
+
+        return setting(get_setting_email_subject_key($type, $module, $templateKey), trans($subject));
     }
 }
 
@@ -93,7 +110,11 @@ if (! function_exists('get_setting_email_status_key')) {
 if (! function_exists('get_setting_email_status')) {
     function get_setting_email_status(string $type, string $module, string $templateKey): string
     {
-        $default = config($type . '.' . $module . '.email.templates.' . $templateKey . '.enabled', true);
+        $template = EmailHandler::getTemplateData($type, $module, $templateKey);
+        $default = $template['enabled'] ?? config("$type.$module.email.templates.$templateKey.enabled", true);
+        if (is_array($template) && empty($template['can_off'])) {
+            return $default ? '1' : '0';
+        }
 
         return setting(get_setting_email_status_key($type, $module, $templateKey), $default);
     }

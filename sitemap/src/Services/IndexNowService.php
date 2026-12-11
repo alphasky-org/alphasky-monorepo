@@ -86,17 +86,18 @@ class IndexNowService
         } catch (ConnectionException $e) {
             return [
                 'status' => 'error',
-                'message' => "Connection error while submitting to {$engine}: {$e->getMessage()}",
+                'message' => "Connection error while submitting to {$engine}",
             ];
         } catch (RequestException $e) {
             return [
                 'status' => 'error',
-                'message' => "Request error while submitting to {$engine}: {$e->getMessage()}",
+                'message' => "Request error while submitting to {$engine}",
+                'status_code' => $e->response->status(),
             ];
         } catch (Exception $e) {
             return [
                 'status' => 'error',
-                'message' => "Unexpected error while submitting to {$engine}: {$e->getMessage()}",
+                'message' => "Unexpected error while submitting to {$engine}",
             ];
         }
     }
@@ -118,13 +119,18 @@ class IndexNowService
 
     public function generateApiKey(): string
     {
-        $this->removeOldKeyFile();
-
         $key = Str::uuid()->toString();
-        setting()->set('indexnow_api_key', $key)->save();
+        if (!$this->createKeyFile($key)) {
+            throw new \RuntimeException('indexnow_key_file_failed');
+        }
+        try {
+            setting()->set('indexnow_api_key', $key)->save();
+        } catch (\Throwable) {
+            File::delete(public_path($key.'.txt'));
+            throw new \RuntimeException('indexnow_key_save_failed');
+        }
+        $this->removeOldKeyFile();
         $this->apiKey = $key;
-
-        $this->createKeyFile($key);
 
         return $key;
     }
@@ -136,7 +142,7 @@ class IndexNowService
 
     public function getApiKeyFileName(): string
     {
-        return ($this->apiKey ?: 'missing') . '.txt';
+        return ($this->safeKey($this->apiKey) ? $this->apiKey : 'missing') . '.txt';
     }
 
     public function getKeyFilePath(): string
@@ -144,76 +150,62 @@ class IndexNowService
         return public_path($this->getApiKeyFileName());
     }
 
+    private function safeKey(?string $key): bool
+    {
+        // Also accept existing, non-UUID IndexNow keys that are safe as a single filename.
+        return $key !== null && preg_match('/^[a-zA-Z0-9-]{8,128}$/D', $key) === 1;
+    }
+
     public function createKeyFile(string $apiKey): bool
     {
-        try {
-            $filePath = public_path($apiKey . '.txt');
-            $result = File::put($filePath, $apiKey);
-
-            if ($result !== false) {
-                return true;
-            }
-
+        if (!$this->safeKey($apiKey)) {
             return false;
-        } catch (Exception $e) {
-            Log::error('Exception while creating IndexNow API key file', [
-                'error' => $e->getMessage(),
-                'api_key' => $apiKey,
-            ]);
-
+        }
+        $path = public_path($apiKey.'.txt');
+        try {
+            if (is_link($path) || (File::exists($path) && (!File::isFile($path) || trim(File::get($path)) !== $apiKey))) {
+                return false;
+            }
+            File::replace($path, $apiKey, 0644);
+            return File::isFile($path) && File::get($path) === $apiKey;
+        } catch (Exception $error) {
+            // The filesystem message and filename contain the key itself.
+            Log::error('Could not create the IndexNow verification file', ['exception_type' => $error::class]);
             return false;
         }
     }
 
     public function removeOldKeyFile(): bool
     {
-        if (! $this->apiKey) {
+        if (!$this->apiKey) {
             return true;
         }
-
         try {
-            $filePath = $this->getKeyFilePath();
-
-            if (File::exists($filePath)) {
-                return File::delete($filePath);
+            if (!$this->safeKey($this->apiKey) || is_link($this->getKeyFilePath())) {
+                return false;
             }
-
-            return true;
-        } catch (Exception $e) {
-            Log::error('Exception while removing old IndexNow API key file', [
-                'error' => $e->getMessage(),
-                'file_path' => $this->getKeyFilePath(),
-            ]);
-
+            return !File::exists($this->getKeyFilePath())
+                || ($this->validateKeyFile() && File::delete($this->getKeyFilePath()));
+        } catch (Exception $error) {
+            Log::error('Could not remove the IndexNow verification file', ['exception_type' => $error::class]);
             return false;
         }
     }
 
     public function keyFileExists(): bool
     {
-        if (! $this->apiKey) {
-            return false;
-        }
-
-        return File::exists($this->getKeyFilePath());
+        return $this->safeKey($this->apiKey) && !is_link($this->getKeyFilePath()) && File::isFile($this->getKeyFilePath());
     }
 
     public function validateKeyFile(): bool
     {
-        if (! $this->keyFileExists()) {
+        if (!$this->keyFileExists()) {
             return false;
         }
-
         try {
-            $content = File::get($this->getKeyFilePath());
-
-            return trim($content) === $this->apiKey;
-        } catch (Exception $e) {
-            Log::error('Exception while validating IndexNow API key file', [
-                'error' => $e->getMessage(),
-                'file_path' => $this->getKeyFilePath(),
-            ]);
-
+            return trim(File::get($this->getKeyFilePath())) === $this->apiKey;
+        } catch (Exception $error) {
+            Log::error('Could not read the IndexNow verification file', ['exception_type' => $error::class]);
             return false;
         }
     }

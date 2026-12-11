@@ -1,8 +1,9 @@
 <?php
 // Run: php platform/base/tests/ManagedMailStandaloneTest.php /path/to/host-app
 $host=$argv[1]??exit('Host application path required');
-require $host.'/vendor/autoload.php';$app=require $host.'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+require $host.'/vendor/autoload.php';
 require dirname(__DIR__).'/src/Supports/ManagedMail.php';
+$app=require $host.'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use Alphasky\Base\Supports\ManagedMail;use Illuminate\Support\Facades\Http;
 config(['core.base.general.managed_mail_url'=>'https://runure.example/mail','core.base.general.website_design.activation_token'=>'fake-site-token','app.url'=>'https://example.com']);
 setting()->set('email_from_address','admin@example.com');setting()->set('email_from_name','Custom Company');
@@ -21,4 +22,10 @@ check(ManagedMail::senderName('Example','Future Energy','App','example.com')==='
 check(ManagedMail::senderName(null,null,'Laravel','example.com')==='example.com');
 check(ManagedMail::senderName('شركة الطاقة',null,null,'example.com')==='شركة الطاقة');
 check(config('mail.from.name')==='Custom Company');
+config(['core.base.general.managed_mail_url'=>'https://runure.example/mail']);
+setting()->set('email_transport_source','custom');
+check(!ManagedMail::enabled());
+Http::preventStrayRequests();
+ManagedMail::configure();
+check(config('mail.default')==='custom');
 echo "Passed $n managed SMTP validation, TLS, authentication and opt-out assertions.\n";

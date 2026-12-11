@@ -38,6 +38,7 @@ final class SettingsFieldCatalog
             $name = $group['route'] ?? $name;
             $route = $name ? Route::getRoutes()->getByName($name) : null;
             $group += [
+                'id' => $id,
                 'route' => $name,
                 'url' => $route ? route($name, [], false) : null,
                 'read_permission' => $route?->getAction('permission') ?? $name,

@@ -24,7 +24,7 @@ $check = static function (bool $condition, string $name) use (&$count): void {
 $check($groups['faq']['url'] === route('faqs.settings', [], false), 'FAQ page');
 $check($groups['general']['permission'] === 'settings.options', 'Native general permission');
 $check($groups['theme-appearance']['route'] === 'theme.options', 'Public theme editor');
-$check($groups['email']['manual_fields']['email_password']['readable'] === false && !array_key_exists('value', $groups['email']['manual_fields']['email_password']), 'No password values');
+$check($groups['email']['private_fields']['email_password']['readable'] === false && !array_key_exists('value', $groups['email']['private_fields']['email_password']), 'No password values');
 $check($groups['general']['fields']['admin_email']['encoding'] === 'list', 'Native email list');
 $check($groups['email-rules']['fields']['email_rules_exception_emails']['encoding'] === 'tag_input_json', 'Tag input representation');
 $check(count($groups['general']['fields']['time_zone']['choices']) > 50, 'Timezone choices');
@@ -40,11 +40,9 @@ $check(isset($groups['email-templates']['fields'][get_setting_email_subject_key(
 
 $check($groups['language']['read_permission'] === 'languages.index' && $groups['language']['permission'] === 'languages.edit', 'Native language read/write authorization');
 $check($groups['language']['native_actions']['languages.set.default']['url'] === route('languages.index', [], false), 'Default language action links to the editor');
-$check($groups['api']['native_actions']['api.send-notification']['parameters']['message'] === 'textarea', 'Notification fields belong to the supervised native action');
+$check($groups['api']['native_actions']['api.send-notification']['parameters']['message']['type'] === 'textarea', 'Notification fields belong to the supervised native action');
 $check($groups['sitemap']['fields']['sitemap_blog_posts_enabled']['display_value'] !== null, 'Plugin extensions provide Sitemap control defaults');
-foreach ($groups['email-templates']['manual_fields'] as $field) {
-    $check(!isset($field['value']) && str_ends_with($field['url'], '/edit'), 'Template content links only to the editor');
-}
+$check($groups['email-templates']['manual_fields'] === [] && isset($groups['email-templates']['native_actions']['settings.email.template.update']), 'Template content uses an executable site action');
 foreach (['private_key','client_secret','aws_access_key_id','credential_path','SMTP_password','apiKey','service_account_file'] as $key) {
     $check(\Alphasky\Base\Supports\WebsiteDesign\SettingsFieldCatalog::sensitive($key), 'Protected field name '.$key);
 }

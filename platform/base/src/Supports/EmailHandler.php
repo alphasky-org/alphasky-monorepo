@@ -263,9 +263,7 @@ class EmailHandler
                 $this->templates[$type][$module]['templates'][$key]['variables'] = Arr::get($data, 'variables', []);
             }
 
-            $this->templates[$type][$module]['templates'][$key]['path'] = platform_path(
-                $type . '/' . $module . '/resources/email-templates/' . $key . '.tpl'
-            );
+            $this->templates[$type][$module]['templates'][$key]['path'] = get_default_email_template_path($type, $module, $key);
         }
 
         return $this;
@@ -400,7 +398,7 @@ class EmailHandler
         string $type = 'plugins',
         $subject = null
     ): bool {
-        if (! $this->templateEnabled($template)) {
+        if (! $this->templateEnabled($template, $type)) {
             return false;
         }
 

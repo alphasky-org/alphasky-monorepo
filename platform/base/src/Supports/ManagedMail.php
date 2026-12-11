@@ -6,10 +6,15 @@ use Illuminate\Support\Facades\Http;
 /** Opt-in SMTP discovery for managed sites. Credentials are never persisted in JSON or logs. */
 final class ManagedMail
 {
+    public static function enabled(): bool
+    {
+        return (bool) config('core.base.general.managed_mail_url') && setting('email_transport_source', 'managed') !== 'custom';
+    }
+
     public static function configure(): void
     {
         $endpoint = (string) config('core.base.general.managed_mail_url');
-        if ($endpoint === '') return;
+        if (!self::enabled()) return;
         $domain = strtolower((string) parse_url(config('app.url'), PHP_URL_HOST));
         if (parse_url($endpoint, PHP_URL_SCHEME) !== 'https' || !$domain) {
             throw \Illuminate\Validation\ValidationException::withMessages(['sender' => self::unavailable()]);

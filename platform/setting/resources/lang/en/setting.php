@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'delivery_check_title' => 'Email delivery check',
+    'delivery_check_description' => 'Message sent when testing the site mail connection.',
+    'delivery_check_subject' => 'Email delivery check',
     'title' => 'Settings',
     'general_setting' => 'General Settings',
     'menu' => 'All Settings',
@@ -138,6 +141,10 @@ return [
         ],
     ],
     'email' => [
+        'transport_source' => 'Mail delivery',
+        'hosting_mail' => 'Hosting-managed email',
+        'custom_mail' => 'Custom email connection',
+
         'subject' => 'Subject',
         'content' => 'Content',
         'title' => 'Setting for email template',

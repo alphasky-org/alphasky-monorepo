@@ -3,6 +3,7 @@ namespace Alphasky\Base\Supports\WebsiteDesign;
 use RuntimeException;
 use Illuminate\Http\UploadedFile;
 final class ModuleFormUploads {
+ public function __construct(private readonly string $folder = 'mobile-modules') {}
  private int $bytes=0;
  private array $created=[];
  public function rollback():void {foreach($this->created as $file){try{\RvMedia::deleteFile($file);}catch(\Throwable){}}$this->created=[];}
@@ -18,7 +19,7 @@ final class ModuleFormUploads {
   if(in_array($type,['image','images','signature','sign'],true)&&!str_starts_with($mime,'image/'))throw new RuntimeException('invalid_module_fields');
   if($type==='audio'&&!str_starts_with($mime,'audio/')&&$mime!=='video/webm')throw new RuntimeException('invalid_module_fields');
   $path=tempnam(sys_get_temp_dir(),'module-upload-');if(!$path)throw new RuntimeException('module_upload_failed');chmod($path,0600);
-  try{file_put_contents($path,$data);$file=new UploadedFile($path,bin2hex(random_bytes(16)).'.'.$extensions[$mime],$mime,null,true);$response=\RvMedia::handleUpload($file,0,'mobile-modules');
+  try{file_put_contents($path,$data);$file=new UploadedFile($path,bin2hex(random_bytes(16)).'.'.$extensions[$mime],$mime,null,true);$response=\RvMedia::handleUpload($file,0,$this->folder);
    if(!empty($response['error'])||empty($response['data']))throw new RuntimeException('module_upload_failed');$media=$response['data'];$url=$media->url??$media->resource->url??null;if(!is_string($url)||$url==='')throw new RuntimeException('module_upload_failed');$record=$media instanceof \Alphasky\Media\Models\MediaFile?$media:($media->resource??null);if($record instanceof \Alphasky\Media\Models\MediaFile)$this->created[]=$record;return $url;
   }finally{if(is_file($path))unlink($path);}
  }

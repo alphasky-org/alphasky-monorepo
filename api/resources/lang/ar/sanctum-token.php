@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'reveal_once' => 'إظهار رمز الوصول لمرة واحدة',
     'name' => 'Sanctum Token',
     'create' => 'رمز Sanctum جديد',
     'abilities' => 'قدرات',

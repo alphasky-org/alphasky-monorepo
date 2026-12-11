@@ -8,7 +8,10 @@ use Illuminate\Support\Facades\Route;
 AdminHelper::registerRoutes(function () {
     Route::name('api.')->prefix('settings/api')->group(function () {
         Route::prefix('sanctum-token')->name('sanctum-token.')->group(function () {
-            Route::resource('/', SanctumTokenController::class)
+            Route::match(['GET','POST'], 'issued/{claim}', [\Alphasky\Api\Http\Controllers\IssuedTokenController::class, '__invoke'])
+                    ->whereUuid('claim')->name('claim')->permission('api.sanctum-token.create');
+
+                Route::resource('/', SanctumTokenController::class)
                 ->parameters(['' => 'sanctum-token'])
                 ->except('edit', 'update', 'show');
         });

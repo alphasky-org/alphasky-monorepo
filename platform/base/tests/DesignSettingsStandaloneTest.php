@@ -7,9 +7,10 @@ use Alphasky\Base\Supports\WebsiteDesign\DesignSettings;use Alphasky\Survey\Work
 $n=0;function check($ok){global $n;if(!$ok)throw new RuntimeException('Assertion '.($n+1));$n++;}
 function rejects(callable $f){try{$f();throw new LogicException('Expected rejection');}catch(RuntimeException|Illuminate\Validation\ValidationException $e){check(true);}}
 $service=new DesignSettings();$planner=new DesignSettingsPlan();$inventory=$service->inventory();$context=$planner->context($inventory);
-check(count($context['groups'])>=15);check(!array_key_exists('value',$planner->aiContext($context)['groups']['email']['fields']['email_from_name']));check(isset($context['groups']['admin-appearance']['fields']['admin_appearance_locale']));check(!isset($context['groups']['email']['fields']['email_password']));
-$plan=$planner->proposal(['version'=>1,'action'=>'settings.update','group'=>'admin-appearance','values'=>['admin_appearance_locale'=>'ar','admin_appearance_locale_direction'=>'rtl']],$context);
-check($plan['dependencies']===['language','language-advanced']);check($plan['requires_confirmation']===false);
+check(count($context['groups'])>=15);check(!array_key_exists('value',$planner->aiContext($context)['groups']['email']['fields']['email_from_name']));check(!isset($context['groups']['admin-appearance']['fields']['admin_appearance_locale']));check(!isset($context['groups']['email']['fields']['email_password']));
+rejects(fn() => $planner->proposal(['version'=>1,'action'=>'settings.update','group'=>'admin-appearance','values'=>['admin_appearance_locale'=>'ar']], $context));
+$plan = $planner->proposal(['version'=>1,'action'=>'settings.update','group'=>'admin-appearance','values'=>['show_admin_bar'=>'0']], $context);
+check($plan['requires_confirmation'] === false);
 check($planner->proposal(['version'=>1,'action'=>'backup.create','name'=>'Owner backup','include_media'=>true],$context)['dependencies']===['backup']);
 rejects(fn()=>$planner->proposal(['version'=>1,'action'=>'settings.update','group'=>'email','values'=>['email_password'=>'forbidden']],$context));
 rejects(fn()=>DesignSettings::validateEnvelope(['version'=>1,'action'=>'backup.restore']));

@@ -2,8 +2,6 @@
 
 namespace Alphasky\Base\Services;
 
-use Alphasky\Setting\Facades\Setting;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -34,7 +32,7 @@ class CleanDatabaseService
         try {
             $tables = array_map(function (array $table) {
                 return $table['name'];
-            }, Schema::getTables(Schema::getConnection()->getDatabaseName()));
+            }, Schema::getTables(Schema::getCurrentSchemaName()));
 
             $tables = array_diff($tables, $except);
         } catch (Throwable) {
@@ -45,27 +43,33 @@ class CleanDatabaseService
             return false;
         }
 
-        Schema::disableForeignKeyConstraints();
-
-        foreach (Arr::except($tables, 'settings') as $table) {
-            DB::table($table)->truncate();
-        }
-
-        Schema::enableForeignKeyConstraints();
-
-        if (in_array('settings', $tables)) {
-            Setting::forceDelete(except: [
-                'theme',
-                'activated_plugins',
-                'licensed_to',
-                'media_random_hash',
-            ]);
-        }
-
-        if (in_array('media_files', $tables)) {
-            File::cleanDirectory(Storage::disk()->path(''));
-        }
+        $this->clearTables($tables);
 
         return true;
+    }
+
+    /** Only the selected tables in this tenant can be cleared by a settings operation. */
+    public function clearSelected(array $selected): void
+    {
+        $registered = array_column(Schema::getTables(Schema::getCurrentSchemaName()), 'name');
+        if (!$selected || array_diff($selected, array_diff($registered, $this->getIgnoreTables()))) {
+            throw new \RuntimeException('invalid_cleanup_tables');
+        }
+
+        // This settings operation confirms deletion of database rows only.
+        $this->clearTables($selected, false);
+    }
+
+    private function clearTables(array $tables, bool $clearMediaFiles = true): void
+    {
+        Schema::withoutForeignKeyConstraints(static function () use ($tables): void {
+            foreach ($tables as $table) {
+                DB::table($table)->truncate();
+            }
+        });
+
+        if ($clearMediaFiles && in_array('media_files', $tables, true)) {
+            File::cleanDirectory(Storage::disk()->path(''));
+        }
     }
 }
