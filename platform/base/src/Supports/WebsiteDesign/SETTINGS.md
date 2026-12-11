@@ -101,3 +101,11 @@ Open Websites → Site settings for the active site. The owner-authorized hostin
 The app can open a specialized editor directly on the same tenant, including individual email template editors. On iOS and Android these private forms open in the in-app system browser and use the tenant's own login. Authentication material, storage driver secrets and executable custom code are never input to the assistant. Generated module forms and tenant-specific menu destinations are discovered at runtime.
 
 In standalone CMS Copilot, the server proposes typed actions, the authenticated site caches each proposal against its issuing administrator for 15 minutes, and the browser redeems its ID. A modifying proposal requires explicit confirmation and native permission checks. Approved packages are installed from the tenant-bound catalog artifacts. The tenant reads back the result after saving, or reports an error. Navigation and how-to answers use installed dashboard URLs.
+
+### Translate published pages and their sections
+
+In the website owner's Copilot, ask “أضف الإنجليزية للموقع وترجم الصفحات والأقسام المنشورة حاليًا”. The requested operation enables the native Language and Language Advanced plugins as needed, preserves its default language, and saves a target-language version of its published page content. The operation includes translated fields and repeating rows in editable generated sections. Source pages, media and section layout stay available.
+
+**Where can I edit the translation?** Open Pages (`pages.index`), open the page (`pages.edit`), choose the target language, edit the text or editable section fields and save. Open the public page and select the new language to verify it. The website owner can manage site languages from the native language settings (`languages.index`). Page editors need the site's native page-edit permission. A how-to question returns the relevant admin link without enabling a language or publishing changes.
+
+**What happens on retry?** Existing translated content and translated slugs are retained. If a source page changes during generation, request translation again with the updated content. Publication is reported only after the public localized page opens in the requested language and its expected text is visible.

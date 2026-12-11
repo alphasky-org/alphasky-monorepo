@@ -11,7 +11,7 @@ final class DesignUiBlocks
 {
     private static bool $registryBooted = false;
 
-    private function bootRegistry(): void
+    public function bootRegistry(): void
     {
         if (self::$registryBooted || !app()->runningInConsole()) return;
         // Themes register UI Blocks on RouteMatched. CLI workers have no matched route yet.

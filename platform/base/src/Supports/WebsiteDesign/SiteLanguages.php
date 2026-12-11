@@ -2,12 +2,14 @@
 namespace Alphasky\Base\Supports\WebsiteDesign;
 
 use Alphasky\Language\Facades\Language;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 final class SiteLanguages
 {
     public static function inventory(): array
     {
-        if (!is_plugin_active('language')) {
+        if (!is_plugin_active('language') || !Schema::hasTable('languages') || !DB::table('languages')->exists()) {
             $code = app()->getLocale();
             return ['default' => $code, 'enabled' => [$code]];
         }

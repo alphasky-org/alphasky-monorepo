@@ -1,3 +1,8 @@
+## 1.21.0
+
+- Enable a requested website language and translate published pages, editable sections and repeaters through the native language plugins. Preserve existing translations, page layout, media and default language. Verify the rendered locale and translated text before confirming publication.
+- Offer the native language switcher on generated website design pages.
+
 ## 1.20.1
 
 - Verify cleanup after an IndexNow key rotation is rolled back, and return a failing process status for failed private-settings checks.

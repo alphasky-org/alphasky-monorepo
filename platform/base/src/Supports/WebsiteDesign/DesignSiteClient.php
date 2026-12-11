@@ -32,6 +32,18 @@ final class DesignSiteClient {
    }
    $data['site_context']['settings']['admin_links']=$links;
   }
+  if (($data['action'] ?? '') === 'build' && isset($data['proposal_id'], $data['proposal_index'])) {
+   unset($data['site_context']);
+   // Only the authenticated parent proposal can authorize collecting the site's public text.
+   $parent = $this->request(['action'=>'status','operation_id'=>$data['proposal_id']]);
+   $proposal = $parent['result']['proposals'][$data['proposal_index']] ?? [];
+   if (($parent['status'] ?? '') === 'completed' && ($parent['action'] ?? '') === 'chat'
+       && ($proposal['role'] ?? '') === 'site_translation'
+       && (empty($proposal['requires_confirmation']) || ($data['confirmed'] ?? false) === true)) {
+    $data['site_context'] = ['version'=>1,'pages'=>[],'blocks'=>[],
+        'translation_context'=>(new PublishedPageTranslation())->inventory($proposal['target_locale'])];
+   }
+  }
   $r=$this->http()->post(rtrim($this->connection['server'],'/').'/api/v1/website-design',array_merge($data,['domain'=>$this->connection['domain'],'alphasky_key'=>$this->connection['token']]));
   if(!$r->successful()||!is_array($r->json('data')))throw new RuntimeException('central_design_unavailable');return $r->json('data');
  }
@@ -39,6 +51,19 @@ final class DesignSiteClient {
   $operation=$this->request($request);
   if(($operation['status']??'')!=='artifact_ready')return $operation;
   $result=$operation['result'];
+  if (isset($result['translation_plan'])) {
+   try {
+    $receipt = (new PublishedTranslationInstaller())->execute($result, function (string $path): string {
+     $response=$this->http()->post(rtrim($this->connection['server'],'/').$path,['domain'=>$this->connection['domain'],'alphasky_key'=>$this->connection['token']]);
+     if (!$response->successful()) throw new RuntimeException('catalog_download_failed');
+     return $response->body();
+    });
+   } catch (\Throwable $error) {
+    report($error);
+    return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>false]);
+   }
+   return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true,'settings_result'=>['translation'=>$receipt]]);
+  }
   if (in_array($result['settings_plan']['action'] ?? '', ['site.inspect', 'settings.read', 'module.describe', 'page.create_draft', 'settings.operation'], true)) {
    try {
     foreach (['brand', 'package', 'dependency_packages', 'page_blocks', 'homepage_shortcode', 'catalog_only'] as $mutation) {
