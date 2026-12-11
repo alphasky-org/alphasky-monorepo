@@ -1,3 +1,7 @@
+## 1.20.1
+
+- Verify cleanup after an IndexNow key rotation is rolled back, and return a failing process status for failed private-settings checks.
+
 ## 1.20.0
 
 - Run registered CMS settings operations from the site owner's application and Copilot with actor permissions, explicit confirmation and retry receipts. Cover site languages, email tests and editable template text, device notifications, indexing, backups and site maintenance.

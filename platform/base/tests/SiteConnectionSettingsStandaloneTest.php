@@ -12,6 +12,11 @@ $host = $argv[1];
 require $host.'/vendor/autoload.php';
 $app = require $host.'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+// Laravel's web exception renderer can return a successful exit code in a stand-alone CLI test.
+set_exception_handler(static function (Throwable $error): never {
+    fwrite(STDERR, $error::class.': '.$error->getMessage().PHP_EOL);
+    exit(1);
+});
 
 function expect(bool $condition, string $description): void
 {
@@ -86,7 +91,6 @@ try {
     reject(fn () => SiteConnectionSettings::validate('media', ['media_r2_endpoint'=>'https://example.com'], []));
     $email = $manual->catalog()['groups']['email'];
     reject(fn () => $manual->save(['group'=>'email','version'=>$email['revision'],'request_id'=>(string)Str::uuid(),'confirmed'=>true,'values'=>['email_sendmail_path'=>'anything else']]));
-    echo "Verified private settings save/retry/redaction, stale writes, exclusions, constrained mail transport, template controls and upload paths.\n";
 } finally {
     DB::rollBack();
     foreach ($ids as $id) @unlink(storage_path('app/private/design-settings/'.$id.'.json'));
@@ -96,3 +100,4 @@ try {
         throw new LogicException('Rollback left an IndexNow verification file');
     }
 }
+echo "Verified private settings save/retry/redaction, stale writes, exclusions, constrained mail transport, template controls, upload paths and IndexNow rollback.\n";
