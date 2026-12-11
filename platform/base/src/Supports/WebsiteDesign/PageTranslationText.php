@@ -18,6 +18,11 @@ REGEX;
     public function content(string $body, callable $translate, ?callable $localizeUrl = null): string
     {
         $registry = function_exists('shortcode') ? shortcode() : null;
+        return $this->markup($body, $translate, $localizeUrl, $registry);
+    }
+
+    private function markup(string $body, callable $translate, ?callable $localizeUrl, ?object $registry): string
+    {
         $schemas = $registry?->getAll() ?? [];
         $matched = preg_match_all(self::TOKENS, $body, $matches, PREG_OFFSET_CAPTURE);
 
@@ -121,11 +126,11 @@ REGEX;
             if (is_array($value)) {
                 $value = 'json64:' . rtrim(strtr(base64_encode(json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
             }
-            if (str_contains($value, ']') || str_contains($value, '[')) {
-                throw new RuntimeException('invalid_shortcode_translation_text');
-            }
             $generated = $registry->generateShortcode($name, [$key => $value]);
             $encoded = substr($generated, strlen($name) + 2, -strlen('][/' . $name . ']'));
+            // The native scanner stops at a literal closing bracket even in quotes. Its attribute
+            // decoder uses stripcslashes(), allowing literal punctuation to round-trip as octal escapes.
+            $encoded = strtr($encoded, ['[' => '\133', ']' => '\135']);
             $tag = $this->replaceAttribute($tag, $key, $encoded);
         }
 
@@ -170,6 +175,19 @@ REGEX;
                 if (! is_array($row)) {
                     continue;
                 }
+                // The native repeater form also accepts lists of {key, value} pairs. Keep row
+                // ordering, additional metadata and fields that are outside the translated schema.
+                if (array_is_list($row)) {
+                    $childFields = array_column($field['fields'] ?? [], null, 'name');
+                    foreach ($row as &$pair) {
+                        $child = is_array($pair) ? $childFields[$pair['key'] ?? ''] ?? null : null;
+                        if ($child && array_key_exists('value', $pair)) {
+                            $pair['value'] = $this->field($pair['value'], $child, $translate, $localizeUrl);
+                        }
+                    }
+                    unset($pair);
+                    continue;
+                }
                 foreach ($field['fields'] ?? [] as $child) {
                     $key = $child['name'] ?? null;
                     if (is_string($key) && array_key_exists($key, $row)) {
@@ -189,13 +207,13 @@ REGEX;
         if (! in_array($type, ['text', 'textarea', 'editor', 'richtext', 'html'], true)) {
             return $source;
         }
-        $protected = '/(?:^|_)(?:id|ids|email|phone|tel|fax|whatsapp|password|secret|token|key|slug|code|icon|image|photo|media|file|src|path|url|href|link|target|color|background|width|height|size|font|class|style|css|layout|variant|provider|currency|price|amount|ratio|columns|count|format|interval|duration|position|alignment|mode|enabled)(?:_|$)/D';
+        $protected = '/(?:^|_)(?:id|ids|email|phone|tel|fax|whatsapp|password|secret|token|key|slug|code|icon|image|photo|media|file|src|path|url|href|link|target|color|background|width|height|size|font|class|style|css|layout|variant|spacing|corners|surface|padding|margin|gap|radius|shadow|border|opacity|breakpoint|animation|theme|provider|currency|price|amount|ratio|columns|count|format|interval|duration|position|alignment|mode|enabled)(?:_|$)/D';
         // A label for an image or link is public copy, while the URL, media identifier and presentation settings are fixed.
         if (preg_match($protected, $name) && ! preg_match('/(?:^|_)(?:label|text|caption|alt|title)$/D', $name)) {
             return $source;
         }
         if (in_array($type, ['editor', 'richtext', 'html'], true) || preg_match('~<[a-z][^>]*>~i', $source)) {
-            return $this->content($source, $translate, $localizeUrl);
+            return $this->markup($source, $translate, $localizeUrl, null);
         }
 
         return $this->plain($source, $translate);

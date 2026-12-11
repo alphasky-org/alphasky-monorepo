@@ -21,7 +21,7 @@ require $host.'/vendor/autoload.php';
 $app = require $host.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $src = dirname(__DIR__).'/src/Supports/WebsiteDesign/';
-foreach (['DesignUiBlocks','DesignSiteClient','PageTranslationText','PublishedPageTranslation','DesignCatalogInstaller','PublishedTranslationInstaller'] as $class) require_once $src.$class.'.php';
+foreach (['DesignUiBlocks','DesignSiteClient','PageTranslationText','PublishedTranslationSections','PublishedPageTranslation','DesignCatalogInstaller','PublishedTranslationInstaller'] as $class) require_once $src.$class.'.php';
 (new ReflectionProperty(DesignUiBlocks::class, 'registryBooted'))->setValue(null, true);
 
 function check(bool $ok, string $message): void { if (!$ok) throw new LogicException($message); }

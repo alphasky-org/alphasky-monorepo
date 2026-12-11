@@ -31,6 +31,9 @@ $fields = [
     ['name' => 'email', 'type' => 'text', 'default' => 'info@site.example'],
     ['name' => 'height', 'type' => 'text', 'default' => 'auto'],
     ['name' => 'layout', 'type' => 'text', 'default' => 'masonry'],
+    ['name' => 'design_spacing', 'type' => 'text', 'default' => 'compact'],
+    ['name' => 'design_surface', 'type' => 'text', 'default' => 'elevated'],
+    ['name' => 'design_corners', 'type' => 'text', 'default' => 'rounded'],
     ['name' => 'special', 'type' => 'text', 'default' => 'protected', 'translatable' => false],
     ['name' => 'slides', 'type' => 'repeater', 'default' => $slides, 'fields' => [
         ['name' => 'title', 'type' => 'text'], ['name' => 'text', 'type' => 'textarea'],
@@ -52,7 +55,7 @@ $identity = $service->content($source, function (string $text) use (&$observed) 
 check($source === $identity, 'Inventory changed stored content');
 check(in_array('البطاريات', $observed, true), 'Default nested rows missing');
 check(in_array('سحاب', $observed, true), 'Default place name missing');
-check(! array_intersect($observed, ['uploads/solar.jpg', '/about', 'https://external.example/', 'info@site.example', '#ab1243', '+962777777777', 'protected', 'auto', 'masonry']), 'Fixed fields entered the language callback');
+check(! array_intersect($observed, ['uploads/solar.jpg', '/about', 'https://external.example/', 'info@site.example', '#ab1243', '+962777777777', 'protected', 'auto', 'masonry', 'elevated', 'rounded', 'compact']), 'Fixed fields entered the language callback');
 
 $target = $service->content($source, $mapper, $link);
 $attributes = shortcode()->getCompiler()->getAttributes($target);
@@ -84,4 +87,13 @@ $custom = str_replace('data_custom="ar"', 'headline="عنوان محرر" data_c
 $custom = str_replace(' headline="Energy solutions"', '', $custom);
 check(shortcode()->getCompiler()->getAttributes($service->content($custom, $mapper))['headline'] === 'عنوان محرر', 'A previously edited target was overwritten');
 check(shortcode()->getAll()['translation-canvas-test']['design_schema']['fields'] === $fields, 'Shared source defaults mutated');
+$punctuation = 'Energy [2026] "new"';
+$literal = $service->content($source, fn ($text) => $text === 'حلول الطاقة' ? $punctuation : $text);
+check(shortcode()->getCompiler()->getAttributes($literal)['headline'] === $punctuation, 'Native round-trip changed brackets or quotes');
+$legacy = [['key' => 'title', 'value' => 'الطاقة'], ['key' => 'image', 'value' => 'uploads/solar.jpg']];
+shortcode()->setDesignSchema('translation-canvas-test', ['kind' => 'content', 'fields' => [
+    ['name' => 'items', 'type' => 'repeater', 'default' => [$legacy], 'fields' => [['name' => 'title', 'type' => 'text'], ['name' => 'image', 'type' => 'text']]],
+]]);
+$values = shortcode()->getCompiler()->getAttributes($service->content($source, $mapper));
+check(SiteControlPanel::decodeRows($values['items'])[0] === ['title' => 'Energy', 'image' => 'uploads/solar.jpg'], 'Native keyed repeater form was not translated');
 echo "Passed $checks page body/section translation checks.\n";

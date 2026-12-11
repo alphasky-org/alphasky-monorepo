@@ -1,3 +1,7 @@
+## 1.21.1
+
+- Verify translated visible text in each generated homepage section, including repeating slides and services. Preserve public page title placeholders and keep presentation values out of translation requests.
+
 ## 1.21.0
 
 - Enable a requested website language and translate published pages, editable sections and repeaters through the native language plugins. Preserve existing translations, page layout, media and default language. Verify the rendered locale and translated text before confirming publication.

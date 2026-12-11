@@ -79,10 +79,9 @@ final class PublishedPageTranslation
 
     private function field(string $field, string $value, callable $map, ?callable $links = null): string
     {
-        if ($field !== 'name') return $this->text->content($value, $map, $links);
-        $trimmed = trim($value);
-        if ($trimmed === '' || !preg_match('/\pL/u', $trimmed)) return $value;
-        return $map($trimmed);
+        return $field === 'name'
+            ? $this->text->plain($value, $map)
+            : $this->text->content($value, $map, $links);
     }
 
     private function snapshot(string $target, bool $lock = false): array
@@ -258,7 +257,12 @@ final class PublishedPageTranslation
                 if ($source['code'] !== $target['code'] && $update) {
                     DB::table('pages_translations')->updateOrInsert(['pages_id'=>$page->id,'lang_code'=>$target['code']],$update);
                 }
-                $verification[] = ['path'=>$pageUrls[$page->id], 'samples'=>array_values(array_unique($changedContent ?: array_keys($samples)))];
+                $content = (string)($update['content'] ?? $translated?->content ?? $page->content);
+                $verification[] = [
+                    'path'=>$pageUrls[$page->id],
+                    'samples'=>array_values(array_unique($changedContent ?: array_keys($samples))),
+                    'sections'=>PublishedTranslationSections::expected((string)$page->content,$content,$values),
+                ];
             }
             return ['target_locale'=>$target['code'], 'url_locale'=>$target['locale'], 'pages_count'=>$pages->count(),
                 'translated_segments'=>count($values), 'verify'=>$verification];

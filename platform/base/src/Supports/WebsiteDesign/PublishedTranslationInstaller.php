@@ -107,12 +107,25 @@ CODE;
             $language = strtolower(str_replace('_','-', $xpath->evaluate('string(/html/@lang)')));
             $expected = strtolower(str_replace('_','-', $locale));
             if ($language !== $expected && !str_starts_with($language,$expected.'-')) throw new RuntimeException('translation_page_locale_mismatch');
-            $texts = [];
-            foreach ($xpath->query('//text()[not(ancestor::script or ancestor::style or ancestor::template)] | //@aria-label | //@alt | //@placeholder | //@title') as $node) $texts[] = $node->nodeValue;
-            $normalize = static fn ($s) => trim(preg_replace('/\s+/u',' ', $s));
-            $rendered = $normalize(implode(' ', $texts));
-            if (!empty($page['samples']) && !array_filter($page['samples'], fn ($sample) => str_contains($rendered,$normalize($sample)))) {
-                throw new RuntimeException('translation_page_text_mismatch');
+            $groups = PublishedTranslationSections::rendered($xpath);
+            $verifiedText = false;
+            $indexes = [];
+            foreach ($page['sections'] ?? [] as $section) {
+                $name = $section['name'];
+                $index = $indexes[$name] ?? 0;
+                $indexes[$name] = $index + 1;
+                $group = $groups[$name][$index] ?? null;
+                if ($group === null) throw new RuntimeException('translation_section_missing');
+                foreach ($section['samples'] as $phrase) {
+                    if (!PublishedTranslationSections::contains($group,$phrase)) throw new RuntimeException('translation_section_text_mismatch');
+                    $verifiedText = true;
+                }
+            }
+            if (!$verifiedText && !empty($page['samples'])) {
+                $rendered = PublishedTranslationSections::text($xpath,$dom);
+                if (!array_filter($page['samples'], fn ($sample) => PublishedTranslationSections::contains($rendered,$sample))) {
+                    throw new RuntimeException('translation_page_text_mismatch');
+                }
             }
         } finally {
             libxml_clear_errors();
