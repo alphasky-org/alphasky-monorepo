@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Schema;
 
 $host = realpath($argv[1]);
 require $host.'/vendor/autoload.php';
+require_once dirname(__DIR__).'/src/Supports/WebsiteDesign/ManagedHomepageSlider.php';
 $app = require $host.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $src = dirname(__DIR__).'/src/Supports/WebsiteDesign/';

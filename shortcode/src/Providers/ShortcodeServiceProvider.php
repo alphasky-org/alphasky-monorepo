@@ -53,6 +53,7 @@ class ShortcodeServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             $this->loadRoutes(['fronts']);
             $managed = \Alphasky\Base\Supports\WebsiteDesign\ManagedHomepageSlider::class;
+            app('events')->listen(\Alphasky\Theme\Events\RenderingThemeOptionSettings::class, [$managed, 'registerPresentationOptions']);
             shortcode()->register($managed::TAG, __('Managed slider'), __('Slides from the site slider module'), [$managed, 'render']);
             shortcode()->setDesignSchema($managed::TAG, ['kind'=>'content','fields'=>[['name'=>'headline','type'=>'text','label'=>__('Heading')]]]);
 

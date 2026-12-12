@@ -126,11 +126,39 @@ final class ManagedHomepageSlider
             ->get(['slide.*','t.title as localized_title','t.description as localized_description','t.button_text as localized_button_text']);
     }
 
+    public static function registerPresentationOptions(): void
+    {
+        foreach (get_active_plugins() as $plugin) {
+            if (preg_match('/^design_[0-9a-f]{12}_slider$/D', $plugin)) {
+                $label = static fn ($key) => trans('packages/shortcode::shortcode.slider_'.$key);
+                theme_option()->setField([
+                    'id'=>'managed_slider_template', 'section_id'=>'opt-text-subsection-general', 'shared'=>true,
+                    'type'=>'customSelect', 'label'=>$label('template'), 'attributes'=>[
+                        'name'=>'managed_slider_template', 'list'=>['classic'=>$label('classic'),'wowy-hero'=>$label('hero')],
+                        'value'=>'classic','options'=>['class'=>'form-control'],
+                    ],
+                ])->setField([
+                    'id'=>'managed_slider_images', 'section_id'=>'opt-text-subsection-general', 'shared'=>true,
+                    'type'=>'repeater', 'label'=>$label('fallbacks'), 'helper'=>$label('hint'), 'attributes'=>[
+                        'name'=>'managed_slider_images','fields'=>[[
+                            'type'=>'mediaImage','label'=>$label('image'),'attributes'=>['name'=>'image','value'=>null],
+                        ]],
+                    ],
+                ]);
+                return;
+            }
+        }
+    }
+
     public static function render($shortcode): string
     {
         $module = (string)$shortcode->module;
         if (!preg_match('/^design_[0-9a-f]{12}_slider$/D',$module) || !is_plugin_active($module) || !is_plugin_active('language')) return '';
         $slides = self::rows($module,(string)(Language::getCurrentLocaleCode() ?: app()->getLocale()));
+        if (theme_option('managed_slider_template') === 'wowy-hero' && $slides->isNotEmpty()) {
+            $fallbacks = SiteControlPanel::decodeRows((string)theme_option('managed_slider_images','[]'));
+            return view('packages/shortcode::sliders.wowy-hero',compact('shortcode','module','slides','fallbacks'))->render();
+        }
         return view('packages/shortcode::managed-slider',compact('shortcode','module','slides'))->render();
     }
 }

@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'slider_template' => 'قالب السلايدر',
+    'slider_classic' => 'البطاقات الكلاسيكية',
+    'slider_hero' => 'Wowy Hero · صورة ونص',
+    'slider_fallbacks' => 'صور الشرائح البديلة',
+    'slider_hint' => 'اختر الصور بترتيب الشرائح. تُعرض صورة الشريحة المحفوظة في المديول أولًا.',
+    'slider_image' => 'الصورة',
+    'slider_previous' => 'الشريحة السابقة',
+    'slider_next' => 'الشريحة التالية',
+
     'shortcode' => 'رمز قصير',
     'use' => 'يستخدم',
     'ui-blocks' => 'كتل واجهة المستخدم',

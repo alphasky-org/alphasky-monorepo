@@ -1,9 +1,12 @@
-## 1.21.1
+## 1.23.0
+
+- Add a selectable Wowy Hero photo-and-text template to managed sliders, with ordered fallback media, shared language settings, swipe and keyboard navigation.
 
 ## 1.22.0
 
 Translate a published homepage and bind its existing slider module in one confirmed operation. Install all three native multilingual packages and verify the public result.
 
+## 1.21.1
 
 - Verify translated visible text in each generated homepage section, including repeating slides and services. Preserve public page title placeholders and keep presentation values out of translation requests.
 
