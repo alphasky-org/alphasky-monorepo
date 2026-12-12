@@ -6,7 +6,7 @@
 .as-photo-hero__intro h1{margin:0;font-weight:600;font-family:inherit;font-size:clamp(.95rem,1.6vw,1.25rem);line-height:1.5;color:var(--hero-ink)}
 .as-photo-hero__track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:clamp(14px,2vw,28px);background:var(--hero-paper)}
 .as-photo-hero__track::-webkit-scrollbar{display:none}
-.as-photo-hero__slide{position:relative;isolation:isolate;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:45% 55%;scroll-snap-align:start;scroll-snap-stop:always;margin:0;background:var(--hero-ink);color:#fff}
+.as-photo-hero__slide{position:relative;isolation:isolate;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:45% 55%;scroll-snap-align:start;margin:0;background:var(--hero-ink);color:#fff}
 .as-photo-hero__photo{grid-column:2;grid-row:1;position:relative;min-height:clamp(310px,33vw,475px)}
 .as-photo-hero__photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .as-photo-hero__copy{grid-column:1;grid-row:1;align-self:center;min-width:0;padding:clamp(1.4rem,4vw,4.25rem);text-align:start;color:#fff}

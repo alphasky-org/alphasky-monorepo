@@ -1,3 +1,7 @@
+## 1.23.1
+
+- Allow direct gallery navigation across intermediate slides using the keyboard, dot controls and wraparound arrows.
+
 ## 1.23.0
 
 - Add a selectable Wowy Hero photo-and-text template to managed sliders, with ordered fallback media, shared language settings, swipe and keyboard navigation.
