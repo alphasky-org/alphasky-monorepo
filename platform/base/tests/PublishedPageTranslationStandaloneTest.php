@@ -3,7 +3,7 @@
 namespace Alphasky\Base\Supports\WebsiteDesign {
     function theme_option($key, $default = '') { return $key === 'homepage_id' ? 1 : $default; }
     function setting($key, $default = null) { return $default; }
-    function is_plugin_active($name) { return in_array($name, PublishedPageTranslation::PACKAGES, true); }
+    function is_plugin_active($name) { return $name === 'design_0123456789ab_slider' || in_array($name, PublishedPageTranslation::PACKAGES, true); }
 }
 
 namespace {
@@ -21,7 +21,7 @@ require $host.'/vendor/autoload.php';
 $app = require $host.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $src = dirname(__DIR__).'/src/Supports/WebsiteDesign/';
-foreach (['DesignUiBlocks','DesignSiteClient','PageTranslationText','PublishedTranslationSections','PublishedPageTranslation','DesignCatalogInstaller','PublishedTranslationInstaller'] as $class) require_once $src.$class.'.php';
+foreach (['DesignUiBlocks','DesignSiteClient','PageTranslationText','ManagedHomepageSlider','PublishedTranslationSections','PublishedPageTranslation','DesignCatalogInstaller','PublishedTranslationInstaller'] as $class) require_once $src.$class.'.php';
 (new ReflectionProperty(DesignUiBlocks::class, 'registryBooted'))->setValue(null, true);
 
 function check(bool $ok, string $message): void { if (!$ok) throw new LogicException($message); }
@@ -101,5 +101,29 @@ Http::fake(['https://tenant.example/en'=>Http::sequence()->push('<html lang="en"
 $installer->verifyPage($receipt['verify'][0], 'en');
 rejects(fn () => $installer->verifyPage($receipt['verify'][0],'en'),'translation_page_locale_mismatch');
 rejects(fn () => $installer->verifyPage($receipt['verify'][0],'en'),'translation_page_text_mismatch');
+$sliderTag = 'design-0123456789ab-frontend-slider';
+shortcode()->register($sliderTag,'Slider',null,fn ()=>'');
+shortcode()->register('alphasky-managed-slider','Managed slider',null,fn ()=>'');
+shortcode()->setDesignSchema($sliderTag,['kind'=>'content','fields'=>[
+    ['name'=>'slides','type'=>'repeater','default'=>[['title'=>'طاقة','text'=>'طاقة نظيفة']],'fields'=>[['name'=>'title','type'=>'text'],['name'=>'text','type'=>'text']]],
+]]);
+$table = 's_design_0123456789ab_slider_slides';
+Schema::create($table,function($t){$t->id();foreach(['title','description','image','button_text','button_url','is_active'] as $field)$t->string($field)->nullable();$t->integer('sort_order');$t->timestamps();});
+Schema::create($table.'_translations',function($t)use($table){$t->integer($table.'_id');foreach(['lang_code','title','description','button_text'] as $field)$t->string($field)->nullable();});
+$section = '<p>before</p>['.$sliderTag.'][/'.$sliderTag.']<p>after</p>';
+$dbPages->where('id',1)->update(['content'=>$section]);
+DB::table('pages_translations')->where('pages_id',1)->delete();
+$ctx = $service->inventory('en',true);
+check($ctx['homepage_slider'] && $ctx['pages_count']===1,'Compound operation inventories one homepage');
+$compound = array_replace($plan,['homepage_slider'=>true,'revision'=>$ctx['revision'],'translations'=>array_map(fn($text)=>['طاقة'=>'Energy','طاقة نظيفة'=>'Clean power'][$text]??$text,$ctx['segments'])]);
+$receipt=$service->apply($compound);
+check($receipt['verify'][0]['managed_slider'] && DB::table($table)->count()===1,'Seeds once and requires managed public section');
+check(DB::table($table.'_translations')->value('title')==='Energy','Slide translations are available in the native editor');
+foreach ([DB::table('pages')->where('id',1)->value('content'),DB::table('pages_translations')->where('pages_id',1)->value('content')] as $body) {
+    check(str_contains($body,'alphasky-managed-slider') && str_starts_with($body,'<p>before</p>') && str_ends_with($body,'<p>after</p>'),'Only the slider is replaced in both languages');
+}
+$ctx=$service->inventory('en',true);
+$service->apply(array_replace($compound,['revision'=>$ctx['revision'],'translations'=>$ctx['segments']]));
+check(DB::table($table)->count()===1,'Retry reuses existing slide rows');
 echo "Published translation inventory, original language, native rows, localized links, preservation, stale-plan rejection, retries and rendered verification passed.\n";
 }

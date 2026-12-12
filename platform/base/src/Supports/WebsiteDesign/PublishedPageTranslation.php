@@ -14,7 +14,7 @@ use RuntimeException;
 /** Translates published page fields through the same per-locale tables as the native page editor. */
 final class PublishedPageTranslation
 {
-    public const PACKAGES = ['language', 'language-advanced'];
+    public const PACKAGES = ['language', 'translation', 'language-advanced'];
     private const FIELDS = ['name', 'description', 'content'];
 
     public function __construct(private readonly PageTranslationText $text = new PageTranslationText())
@@ -65,9 +65,10 @@ final class PublishedPageTranslation
         return $fallback;
     }
 
-    private function pages(?string $source, bool $lock)
+    private function pages(?string $source, bool $lock, bool $homepageSlider)
     {
         $query = DB::table('pages')->where('status','published')->orderBy('id');
+        if ($homepageSlider) $query->where('id',(int)theme_option('homepage_id'));
         if ($source && Schema::hasTable('language_meta')) {
             $query->whereNotExists(function ($meta) use ($source) {
                 $meta->selectRaw('1')->from('language_meta')->whereColumn('reference_id','pages.id')
@@ -84,11 +85,12 @@ final class PublishedPageTranslation
             : $this->text->content($value, $map, $links);
     }
 
-    private function snapshot(string $target, bool $lock = false): array
+    private function snapshot(string $target, bool $lock = false, bool $homepageSlider = false): array
     {
         (new DesignUiBlocks())->bootRegistry();
         $default = $this->defaultCode();
-        $pages = $this->pages($default, $lock);
+        $pages = $this->pages($default, $lock, $homepageSlider);
+        if ($homepageSlider && $pages->count() !== 1) throw new RuntimeException('published_homepage_unavailable');
         $segments = [];
         $revision = hash_init('sha256');
         foreach ($pages as $page) {
@@ -124,20 +126,27 @@ final class PublishedPageTranslation
                 }
             }
         }
+        if ($homepageSlider) {
+            $slidePhrases = ManagedHomepageSlider::phrases($pages->first()->content,$target);
+            if ($source !== $target) $missing += $slidePhrases;
+            $segments += $slidePhrases;
+            hash_update($revision, json_encode(['homepage_slider',$slidePhrases], JSON_THROW_ON_ERROR));
+        }
         $required = array_values(array_filter(self::PACKAGES, static fn ($package) => !is_file(base_path('platform/plugins/'.$package.'/plugin.json'))));
         $context = ['version'=>1, 'source_locale'=>$source, 'target_locale'=>$target, 'revision'=>hash_final($revision),
             'pages_count'=>$pages->count(), 'segments'=>$missing, 'required_packages'=>$required];
+        if ($homepageSlider) $context['homepage_slider'] = true;
         return [$context, $pages, $existing, $segments];
     }
 
-    public function inventory(string $target): array
+    public function inventory(string $target, bool $homepageSlider = false): array
     {
         if (Schema::hasTable('language_meta') && !is_plugin_active('language-advanced') && ($default = $this->defaultCode())
             && DB::table('language_meta')->where('reference_type',Page::class)->where('lang_meta_code','!=',$default)->exists()) {
             // Enabling Language Advanced would switch existing per-language page copies to a different storage model.
             throw new RuntimeException('legacy_page_translations_require_migration');
         }
-        return $this->snapshot($target)[0];
+        return $this->snapshot($target, false, $homepageSlider)[0];
     }
 
     private function ensureLanguages(array $source, array $target): void
@@ -213,7 +222,7 @@ final class PublishedPageTranslation
             if (!Schema::hasTable($table)) throw new RuntimeException('translation_schema_unavailable');
         }
         return DB::transaction(function () use ($plan) {
-            [$context, $pages, $existing, $segments] = $this->snapshot($plan['target_locale'], true);
+            [$context, $pages, $existing, $segments] = $this->snapshot($plan['target_locale'], true, ($plan['homepage_slider'] ?? false) === true);
             $values = $plan['translations'];
             if (!hash_equals($context['revision'], $plan['revision']) || ($plan['source_locale'] ?? '') !== $context['source_locale']
                 || $context['target_locale'] !== $plan['target_locale'] || array_diff_key($context['segments'],$values) || array_diff_key($values,$segments)) {
@@ -259,10 +268,13 @@ final class PublishedPageTranslation
                 }
                 $content = (string)($update['content'] ?? $translated?->content ?? $page->content);
                 $verification[] = [
-                    'path'=>$pageUrls[$page->id],
+                    'path'=>$pageUrls[$page->id], 'managed_slider'=>!empty($context['homepage_slider']),
                     'samples'=>array_values(array_unique($changedContent ?: array_keys($samples))),
                     'sections'=>PublishedTranslationSections::expected((string)$page->content,$content,$values),
                 ];
+                if (!empty($context['homepage_slider'])) {
+                    ManagedHomepageSlider::replace($page,$content,$source['code'],$target['code'],$values);
+                }
             }
             return ['target_locale'=>$target['code'], 'url_locale'=>$target['locale'], 'pages_count'=>$pages->count(),
                 'translated_segments'=>count($values), 'verify'=>$verification];

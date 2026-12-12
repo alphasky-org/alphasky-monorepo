@@ -41,7 +41,7 @@ final class DesignSiteClient {
        && ($proposal['role'] ?? '') === 'site_translation'
        && (empty($proposal['requires_confirmation']) || ($data['confirmed'] ?? false) === true)) {
     $data['site_context'] = ['version'=>1,'pages'=>[],'blocks'=>[],
-        'translation_context'=>(new PublishedPageTranslation())->inventory($proposal['target_locale'])];
+        'translation_context'=>(new PublishedPageTranslation())->inventory($proposal['target_locale'], ($proposal['scope'] ?? '') === 'homepage_and_managed_slider')];
    }
   }
   $r=$this->http()->post(rtrim($this->connection['server'],'/').'/api/v1/website-design',array_merge($data,['domain'=>$this->connection['domain'],'alphasky_key'=>$this->connection['token']]));

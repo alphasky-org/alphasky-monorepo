@@ -30,7 +30,7 @@ final class PublishedTranslationInstaller extends DesignCatalogInstaller
         $lock = fopen($directory.'/translation.lock', 'c');
         if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('translation_lock_unavailable');
         try {
-            $snapshot = (new PublishedPageTranslation())->inventory((string)($plan['target_locale'] ?? ''));
+            $snapshot = (new PublishedPageTranslation())->inventory((string)($plan['target_locale'] ?? ''), ($plan['homepage_slider'] ?? false) === true);
             if (!is_string($plan['revision'] ?? null) || !hash_equals($snapshot['revision'],$plan['revision'])
                 || $snapshot['source_locale'] !== ($plan['source_locale'] ?? null)) throw new RuntimeException('translation_source_changed');
             foreach (PublishedPageTranslation::PACKAGES as $name) {
@@ -107,6 +107,9 @@ CODE;
             $language = strtolower(str_replace('_','-', $xpath->evaluate('string(/html/@lang)')));
             $expected = strtolower(str_replace('_','-', $locale));
             if ($language !== $expected && !str_starts_with($language,$expected.'-')) throw new RuntimeException('translation_page_locale_mismatch');
+            if (!empty($page['managed_slider']) && $xpath->query('//*[@data-design-section="slider" and @data-managed-slider]')->length !== 1) {
+                throw new RuntimeException('managed_slider_not_published');
+            }
             $groups = PublishedTranslationSections::rendered($xpath);
             $verifiedText = false;
             $indexes = [];
