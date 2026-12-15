@@ -54,6 +54,8 @@ final class AdminScreenCatalog
 
         // System panels may be registered only during their own page request.
         foreach ([
+            'theme.studio.classic.index'=>'packages/shortcode::shortcode.slider_classic',
+            'theme.studio.wowy-hero.index'=>'packages/shortcode::shortcode.slider_hero',
             'system.index'=>'core/base::layouts.platform_admin','system.info'=>'core/base::system.info.title',
             'users.index'=>'core/acl::users.users','roles.index'=>'core/acl::permissions.roles',
             'system.cache'=>'core/base::cache.cache_management','system.cronjob'=>'core/setting::setting.cronjob.title',

@@ -1,3 +1,9 @@
+## 1.24.0
+
+- Add opt-in Slider Studio for the managed homepage slider. Compare classic and photo layouts in sandboxed frames using existing public language rows.
+- Bind publishing to a short-lived review, dashboard permissions and the source revision. Reuse the native theme settings writer, check public HTML and support restoring the previous template.
+- Register read-only preview destinations for the site chat and include SQLite and browser coverage. Enable per site with ALPHASKY_SLIDER_STUDIO=true after installing the matching chat integration.
+
 ## 1.23.1
 
 - Allow direct gallery navigation across intermediate slides using the keyboard, dot controls and wraparound arrows.

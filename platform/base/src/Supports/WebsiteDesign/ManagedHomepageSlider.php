@@ -155,7 +155,23 @@ final class ManagedHomepageSlider
         $module = (string)$shortcode->module;
         if (!preg_match('/^design_[0-9a-f]{12}_slider$/D',$module) || !is_plugin_active($module) || !is_plugin_active('language')) return '';
         $slides = self::rows($module,(string)(Language::getCurrentLocaleCode() ?: app()->getLocale()));
-        if (theme_option('managed_slider_template') === 'wowy-hero' && $slides->isNotEmpty()) {
+        return self::presentation($shortcode, $module, $slides, (string) theme_option('managed_slider_template'));
+    }
+
+    /** Read the existing binding without seeding rows or rewriting page content. */
+    public static function previewSource(string $content, string $locale): array
+    {
+        [,,$module,$options,,$bound] = self::section($content);
+        if (!$bound) throw new RuntimeException('managed_slider_binding_required');
+        $slides = self::rows($module, $locale);
+        if ($slides->isEmpty()) throw new RuntimeException('managed_slider_empty');
+        $shortcode = (object) ($options + ['headline'=>'','layout'=>'','hero_height'=>'','hero_primary'=>'','hero_accent'=>'']);
+        return compact('shortcode', 'module', 'slides');
+    }
+
+    public static function presentation(object $shortcode, string $module, $slides, string $template): string
+    {
+        if ($template === 'wowy-hero' && $slides->isNotEmpty()) {
             $fallbacks = SiteControlPanel::decodeRows((string)theme_option('managed_slider_images','[]'));
             return view('packages/shortcode::sliders.wowy-hero',compact('shortcode','module','slides','fallbacks'))->render();
         }

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'slider_studio' => env('ALPHASKY_SLIDER_STUDIO', false),
     /*
     |--------------------------------------------------------------------------
     | Theme Default

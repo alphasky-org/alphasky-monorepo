@@ -28,6 +28,22 @@ Route::group(['namespace' => 'Alphasky\Theme\Http\Controllers'], function (): vo
             });
         }
 
+        if (config('packages.theme.general.slider_studio', false)) {
+            foreach (['classic', 'wowy-hero'] as $template) {
+                Route::get('theme/studio/slider/'.$template, [
+                    'as' => 'theme.studio.'.$template.'.index',
+                    'uses' => 'SliderStudioController@index',
+                    'permission' => 'theme.options',
+                ]);
+            }
+            Route::post('theme/studio/slider', [
+                'as' => 'theme.studio.publish',
+                'uses' => 'SliderStudioController@publish',
+                'permission' => 'theme.options',
+                'middleware' => 'preventDemo',
+            ]);
+        }
+
         Route::group(['prefix' => 'theme/options/{id?}'], function (): void {
             Route::get('', [
                 'as' => 'theme.options',

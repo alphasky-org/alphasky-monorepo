@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Slider preview',
+    'language' => 'Site language',
+    'hint' => 'Compare the layouts with your existing slides. Publishing changes all languages and preserves images and text. This review expires in 15 minutes.',
+    'current' => 'Current',
+    'proposal' => 'Proposed',
+    'classic' => 'Classic',
+    'wowy-hero' => 'Photo hero',
+    'publish' => 'Publish template',
+    'undo' => 'Restore previous template',
+    'same' => 'This template is already active.',
+    'other' => 'Preview the other template',
+    'visit' => 'View site',
+    'close' => 'Close preview',
+    'checking' => 'Checking the live site…',
+    'published' => 'Published and verified on the public pages.',
+    'restored' => 'Previous template restored and verified.',
+    'reverted' => 'The public page check failed. The previous template was restored and verified.',
+    'needs_review' => 'The result is uncertain. Publishing is paused pending review.',
+    'applying' => 'Verification pending. Check the site before trying again.',
+    'retry' => 'Could not accept this preview. Review the latest version before trying again.',
+    'unavailable' => 'Cannot load the slider. Check that each homepage language has one linked managed slider with active slides.',
+];
