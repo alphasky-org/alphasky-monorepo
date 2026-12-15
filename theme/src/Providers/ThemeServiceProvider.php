@@ -46,6 +46,18 @@ class ThemeServiceProvider extends ServiceProvider
             ->publishAssets();
 
         if (! $this->app['config']->get('core.base.general.disable_front_theme')) {
+            add_filter(THEME_FRONT_FOOTER, static function (?string $html): string {
+                try {
+                    $entry = app(\Alphasky\Theme\Studio\DesignStudio::class)->live(request()->getPathInfo());
+                    if ($entry) {
+                        $html .= view('packages/theme::studio.public', compact('entry'))->render();
+                    }
+                } catch (\Throwable $error) {
+                    report($error);
+                }
+                return (string)$html;
+            }, 110);
+
             DashboardMenu::default()->beforeRetrieving(function (DashboardMenuSupport $menu): void {
                 $config = $this->app['config'];
 
@@ -80,6 +92,16 @@ class ThemeServiceProvider extends ServiceProvider
                             ->name('packages/theme::theme.theme_options')
                             ->icon('ti ti-list-tree')
                             ->route('theme.options')
+                            ->permissions('theme.options')
+                    )
+                    ->registerItem(
+                        DashboardMenuItem::make()
+                            ->id('cms-design-studio')
+                            ->priority(4)
+                            ->parentId('cms-core-appearance')
+                            ->name('AlphaSky Studio')
+                            ->icon('ti ti-layout-dashboard')
+                            ->route('theme.studio.index')
                             ->permissions('theme.options')
                     )
                     ->registerItem(

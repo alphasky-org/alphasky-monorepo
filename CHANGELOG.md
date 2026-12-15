@@ -1,3 +1,9 @@
+## 1.25.0
+
+- Add AlphaSky Studio under Appearance with the theme.options permission. Compare the current public page with an isolated draft, edit text and appearance, reorder sibling sections and try three responsive options using local image signals or public HTTPS colors.
+- Persist private per-actor page drafts and per-theme Studio revision history. Share a revocable signed review for 30 minutes and restore an earlier published overlay. Published presentation requires the theme footer and JavaScript. Existing CMS data is preserved.
+- Check public revision data and screen geometry after publishing. Include state, permissions and bilingual browser tests under theme/tests.
+
 ## 1.24.0
 
 - Add opt-in Slider Studio for the managed homepage slider. Compare classic and photo layouts in sandboxed frames using existing public language rows.

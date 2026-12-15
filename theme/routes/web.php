@@ -4,7 +4,17 @@ use Alphasky\Base\Facades\AdminHelper;
 use Illuminate\Support\Facades\Route;
 
 Route::group(['namespace' => 'Alphasky\Theme\Http\Controllers'], function (): void {
+    Route::get('studio-review/{id}', 'DesignStudioController@review')
+        ->whereUuid('id')->name('studio.review')->middleware('signed');
+
     AdminHelper::registerRoutes(function (): void {
+        Route::get('theme/studio', [
+            'as'=>'theme.studio.index', 'uses'=>'DesignStudioController@index', 'permission'=>'theme.options',
+        ]);
+        Route::post('theme/studio', [
+            'as'=>'theme.studio.edit', 'uses'=>'DesignStudioController@edit',
+            'permission'=>'theme.options', 'middleware'=>['preventDemo','throttle:120,1'],
+        ]);
         if (config('packages.theme.general.display_theme_manager_in_admin_panel', true)) {
             Route::group(['prefix' => 'theme'], function (): void {
                 Route::get('all', [
