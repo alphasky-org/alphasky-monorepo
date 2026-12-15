@@ -1,3 +1,7 @@
+## 1.25.1
+
+- Verify a published homepage after a single same-site redirect to a registered language. Keep the revision query and all existing page checks. Reject other destinations, additional redirects and unsuccessful responses.
+
 ## 1.25.0
 
 - Add AlphaSky Studio under Appearance with the theme.options permission. Compare the current public page with an isolated draft, edit text and appearance, reorder sibling sections and try three responsive options using local image signals or public HTTPS colors.

@@ -105,12 +105,35 @@ final class DesignSiteClient {
    if($publication)(new DesignUiBlocks())->verify($publication);
    $url=rtrim((string)config('app.url'),'/').'/';
    if(isset($result['homepage_verification']['revision']))$url.='?runure_design_revision='.rawurlencode($result['homepage_verification']['revision']);
-   $check=Http::connectTimeout(10)->timeout(30)->withoutRedirecting()->withHeaders(['Cache-Control'=>'no-cache'])->get($url);
+   $check=$this->publishedHomepage($url, static function (): array {
+       if (!is_plugin_active('language') || !\Illuminate\Support\Facades\Schema::hasTable('languages')) return [];
+       return \Illuminate\Support\Facades\DB::table('languages')->pluck('lang_locale')->all();
+   });
    if(!$check->successful()||(!empty($result['homepage_shortcode'])&&!str_contains($check->body(),'data-design-home')))throw new RuntimeException('site_verification_failed');
    if(($result['role']??'')==='public_theme'&&!str_contains($check->body(),'/'.$result['module_name'].'/design.css'))throw new RuntimeException('site_verification_failed');
    if(!empty($result['homepage_shortcode']))$this->verifyHomepage($check->body(),$result['homepage_verification']??null);
    return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>true]);
   }catch(\Throwable $e){report($e);return $this->request(['action'=>'report','operation_id'=>$operation['id'],'success'=>false]);}
+ }
+ /** Accept one native locale redirect only. Never send the verification request to an arbitrary Location. */
+ private function publishedHomepage(string $url, callable $locales): \Illuminate\Http\Client\Response
+ {
+     $fetch=static fn(string $target)=>Http::connectTimeout(10)->timeout(30)->withoutRedirecting()
+         ->withHeaders(['Cache-Control'=>'no-cache'])->get($target);
+     $response=$fetch($url);
+     if ($response->status()!==302) return $response;
+     $location=$response->header('Location');
+     [$base,$query]=array_pad(explode('?',$url,2),2,null);
+     $suffix=$query===null?'':'?'.$query;
+     foreach ($locales() as $locale) {
+         if (!is_string($locale) || !preg_match('/^[a-zA-Z]{2,8}(?:[-_][a-zA-Z0-9]{1,8})*$/D',$locale)) continue;
+         $target=rtrim($base,'/').'/'.$locale;
+         $path=parse_url($target,PHP_URL_PATH);
+         foreach ([$target,$path] as $allowed) {
+             if ($location===$allowed || $location===$allowed.$suffix) return $fetch($target.$suffix);
+         }
+     }
+     return $response;
  }
  private function applySettings(string $operation,array $plan):array {
   // Reboot after activating dependencies so their service providers are registered.
