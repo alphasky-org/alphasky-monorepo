@@ -38,10 +38,22 @@ final class DesignSiteClient {
    $parent = $this->request(['action'=>'status','operation_id'=>$data['proposal_id']]);
    $proposal = $parent['result']['proposals'][$data['proposal_index']] ?? [];
    if (($parent['status'] ?? '') === 'completed' && ($parent['action'] ?? '') === 'chat'
-       && ($proposal['role'] ?? '') === 'site_translation'
-       && (empty($proposal['requires_confirmation']) || ($data['confirmed'] ?? false) === true)) {
-    $data['site_context'] = ['version'=>1,'pages'=>[],'blocks'=>[],
-        'translation_context'=>(new PublishedPageTranslation())->inventory($proposal['target_locale'], ($proposal['scope'] ?? '') === 'homepage_and_managed_slider')];
+       && (($proposal['requires_confirmation'] ?? true) === false || ($data['confirmed'] ?? false) === true)) {
+    $role=$proposal['role']??'';
+    $roadmap=($parent['result']['roadmap_version']??null)===1;
+    if ($roadmap && in_array($role,['point_pages','point_blocks','point_design','point_settings','point_storefront'],true)) {
+     $data['site_context']=(new DesignUiBlocks())->inventory();
+     $settings=new DesignSettings();
+     $data['site_context']['settings']=$settings->asSiteOwner(fn () => $settings->inventory());
+     $data['site_context']['settings']['public_theme']=ThemeStructure::inventory();
+     $data['site_context']['settings']['site_languages']=SiteLanguages::inventory();
+    }
+    if ($role==='site_translation' || ($roadmap && $role==='point_translation')) {
+     $target=$proposal['target_locale']??'';
+     if (!is_string($target) || $target==='') throw new RuntimeException('missing_translation_target');
+     $data['site_context'] = ['version'=>1,'pages'=>[],'blocks'=>[],
+         'translation_context'=>(new PublishedPageTranslation())->inventory($target, ($proposal['scope'] ?? '') === 'homepage_and_managed_slider')];
+    }
    }
   }
   $r=$this->http()->post(rtrim($this->connection['server'],'/').'/api/v1/website-design',array_merge($data,['domain'=>$this->connection['domain'],'alphasky_key'=>$this->connection['token']]));

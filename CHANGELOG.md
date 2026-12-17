@@ -1,3 +1,7 @@
+## 1.25.2
+
+- Refresh the tenant settings and UI inventory for authorized roadmap builds and collect published translation text only for the approved locale. Ignore submitted build inventories.
+
 ## 1.25.1
 
 - Verify a published homepage after a single same-site redirect to a registered language. Keep the revision query and all existing page checks. Reject other destinations, additional redirects and unsuccessful responses.
