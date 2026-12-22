@@ -1,6 +1,7 @@
 <?php
 
 use Alphasky\ACL\Http\Controllers\Auth\ForgotPasswordController;
+use Alphasky\ACL\Http\Controllers\Auth\DashboardEntryController;
 use Alphasky\ACL\Http\Controllers\Auth\LoginController;
 use Alphasky\ACL\Http\Controllers\Auth\ResetPasswordController;
 use Alphasky\ACL\Http\Middleware\CheckUserUpdatePermission;
@@ -9,6 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::group(['namespace' => 'Alphasky\ACL\Http\Controllers'], function (): void {
     AdminHelper::registerRoutes(function (): void {
+        Route::match(['get','post'], 'dashboard-entry', [DashboardEntryController::class, 'enter'])
+            ->middleware('throttle:30,1')->name('access.dashboard-entry');
+
         Route::group(['middleware' => 'guest'], function (): void {
             Route::get('login', [LoginController::class, 'showLoginForm'])->name('access.login');
             Route::post('login', [LoginController::class, 'login'])->name('access.login.post');

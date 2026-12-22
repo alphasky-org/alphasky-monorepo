@@ -1,3 +1,8 @@
+## 1.26.0
+
+- Generate tenant page and member forms from native controls. Support safe section editing, sorting, publication and confirmed deletion with revision checks.
+- Return read-only workspace deltas. Exchange short-lived, single-use dashboard tickets for authorized local admin destinations.
+
 ## 1.25.2
 
 - Refresh the tenant settings and UI inventory for authorized roadmap builds and collect published translation text only for the approved locale. Ignore submitted build inventories.

@@ -12,13 +12,13 @@ final class SiteControlPanel
 {
     public function execute(array $input): array
     {
-        (new DesignUiBlocks())->inventory(); // Initialize the same theme registry used by the real page editor.
+        (new DesignUiBlocks())->bootRegistry(); // Initialize the same theme registry used by the real page editor.
         return match ($input['action'] ?? '') {
             'modules', 'module_form', 'module_rows', 'module_create', 'module_update', 'module_delete' => (new SiteModules())->execute($input),
-            'dashboard' => $this->dashboard(),
-            'pages' => ['pages' => Page::query()->orderBy('id')->get(['id','name','status','updated_at'])->toArray()],
+            'dashboard' => isset($input['open_widget']) ? DashboardEntry::issue($input['open_widget']) : (!empty($input['prefetch']) ? $this->snapshotBatch($input) : $this->dashboard()),
+            'pages' => SitePageWorkspace::listing(),
             'page' => $this->page((int) ($input['id'] ?? 0)),
-            'save_page' => $this->savePage($input),
+            'save_page' => isset($input['page_action']) ? SitePageWorkspace::change($input) : $this->savePage($input),
             'settings' => $this->settings(),
             'settings.operation' => (new ManualSiteSettings())->operation($input),
             'settings.token_reveal' => (new ManualSiteSettings())->revealToken($input),
@@ -31,6 +31,28 @@ final class SiteControlPanel
             'members' => $this->members($input),
             default => throw new RuntimeException('unsupported_action'),
         };
+    }
+
+    // Only read operations. Never prefetch reveal tokens, downloads or entry links.
+    private function snapshotBatch(array $input): array
+    {
+        $known=$input['digests']??[];
+        $digests=[];$changed=[];
+        $add=static function(string $key,array $value)use(&$digests,&$changed,$known){
+            $digests[$key]=hash('sha256',json_encode($value,JSON_THROW_ON_ERROR));
+            if(($known[$key]??null)!==$digests[$key])$changed[$key]=$value;
+        };
+        $listing=SitePageWorkspace::listing();
+        $add('pages',$listing);
+        foreach(['dashboard','modules','settings','settings_catalog','members'] as $action){
+            try{$add($action,$this->execute(['action'=>$action]));}
+            catch(\Throwable $e){if($action!=='members')report($e);}
+        }
+        foreach($listing['pages'] as $row){
+            try{$add('page:'.$row['id'],$this->page($row['id']));}
+            catch(\Throwable $e){report($e);}
+        }
+        return ['digests'=>$digests,'changed'=>$changed];
     }
 
     private function dashboard(): array
@@ -57,7 +79,7 @@ final class SiteControlPanel
 
     private function snapshot(Page $page): array
     {
-        return ['name'=>$page->name,'content'=>(string)$page->getRawOriginal('content'),'slug'=>(string)Slug::query()->where('reference_type',Page::class)->where('reference_id',$page->id)->value('key')];
+        return ['metadata'=>array_intersect_key($page->getAttributes(),array_flip(['description','template','image','status'])),'name'=>$page->name,'content'=>(string)$page->getRawOriginal('content'),'slug'=>(string)Slug::query()->where('reference_type',Page::class)->where('reference_id',$page->id)->value('key')];
     }
     private function hash(array $snapshot): string { return hash('sha256',json_encode($snapshot,JSON_THROW_ON_ERROR)); }
     private function page(int $id): array
@@ -73,7 +95,10 @@ final class SiteControlPanel
             if(in_array($chunk['name'],['google-map','youtube-video'],true)){$fields=[['name'=>'content','type'=>'text','label'=>$chunk['name']==='google-map'?'Address':'YouTube URL']];$values=['content'=>$chunk['body']];}
             $blocks[]=['index'=>$index,'name'=>$chunk['name'],'title'=>$info['name']??$chunk['name'],'fields'=>$fields,'values'=>$values];
         }
-        return ['id'=>$id,'homepage'=>(int)theme_option('homepage_id')===$id,'name'=>$snapshot['name'],'slug'=>$snapshot['slug'],'version'=>$this->hash($snapshot),'blocks'=>$blocks,'content'=>$snapshot['content']];
+        $form=SiteEditorSchema::describe($page);
+        $form['fields'][]=['name'=>'slug','type'=>'text','label'=>app()->getLocale()==='ar'?'مسار الصفحة':'Page slug'];
+        $form['values']['slug']=$snapshot['slug'];
+        return SitePageWorkspace::editor($snapshot['content'],$blocks) + ['form'=>$form,'id'=>$id,'homepage'=>(int)theme_option('homepage_id')===$id,'name'=>$snapshot['name'],'slug'=>$snapshot['slug'],'version'=>$this->hash($snapshot),'blocks'=>$blocks,'content'=>$snapshot['content']];
     }
 
     public static function decodeRows(string $value): array
@@ -128,13 +153,14 @@ final class SiteControlPanel
                 $rendered[$i]=shortcode()->generateShortcode($chunk['name'],$attrs,$chunk['body']);
             }
             $content='';$position=0;foreach($chunks as $chunk)$content.=isset($chunk['name'])?$rendered[$order[$position++]]:$chunk['raw'];
+            if(isset($input['sections']))$content=SitePageWorkspace::compose($snapshot['content'],$input['sections'],$rendered);
             $slug=Slug::query()->where('reference_type',Page::class)->where('reference_id',$page->id)->lockForUpdate()->first();
             $prefix=$slug?->prefix??\Alphasky\Slug\Facades\SlugHelper::getPrefix(Page::class);
             if($input['slug']!==''&&Slug::query()->where('key',$input['slug'])->where('prefix',$prefix)->when($slug,fn($q)=>$q->where('id','!=',$slug->id))->exists())throw new RuntimeException('slug_taken');
             $dir=storage_path('app/private/site-control');if(!is_dir($dir))mkdir($dir,0700,true);
             $backup=$dir.'/'.$page->id.'-'.$this->hash($snapshot).'.json';if(!is_file($backup)){file_put_contents($backup,json_encode($snapshot,JSON_THROW_ON_ERROR),LOCK_EX);chmod($backup,0600);}
             // Raw write preserves visual-builder HTML rather than round-tripping it through a sanitizer.
-            DB::table('pages')->where('id',$page->id)->update(['name'=>strip_tags($input['name']),'content'=>$content,'updated_at'=>now()]);
+            DB::table('pages')->where('id',$page->id)->update(SiteEditorSchema::changes($page, array_diff_key($input['page_changes']??[],['name'=>1]))+['name'=>strip_tags($input['name']),'content'=>$content,'updated_at'=>now()]);
             if($input['slug']!==''){$slug??=new Slug(['reference_type'=>Page::class,'reference_id'=>$page->id,'prefix'=>$prefix]);$slug->key=$input['slug'];$slug->save();}
             \Illuminate\Support\Facades\Cache::flush();
             return $this->page((int)$page->id);
@@ -170,7 +196,8 @@ final class SiteControlPanel
     {
         if(!function_exists('is_plugin_active')||!is_plugin_active('member'))throw new RuntimeException('members_unavailable');
         $page=max(1,min(100000,(int)($input['page']??1)));
+        if(isset($input['member_changes']))SiteEditorSchema::saveMember($input);
         $query=\Alphasky\Member\Models\Member::query();
-        return ['total'=>$query->count(),'page'=>$page,'members'=>$query->orderByDesc('id')->skip(($page-1)*30)->take(30)->get(['id','first_name','last_name','email','created_at'])->toArray()];
+        return ['total'=>$query->count(),'page'=>$page,'members'=>$query->orderByDesc('id')->skip(($page-1)*30)->take(30)->get()->map(fn($member)=>SiteEditorSchema::member($member))->all()];
     }
 }
