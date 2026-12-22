@@ -20,7 +20,7 @@ final class SitePageWorkspace
             ->sortBy(fn($p)=>$rank[$p->id]??PHP_INT_MAX)->values()
             ->map(fn($p)=>['id'=>(int)$p->id,'name'=>$p->name,'status'=>$p->getRawOriginal('status'),
                 'homepage'=>(int)$p->id===$home,'updated_at'=>$p->getRawOriginal('updated_at')])->all();
-        return ['pages'=>$pages,'list_version'=>hash('sha256',json_encode($pages,JSON_THROW_ON_ERROR))];
+        return ['languages'=>PageLocales::options(),'pages'=>$pages,'list_version'=>hash('sha256',json_encode($pages,JSON_THROW_ON_ERROR))];
     }
 
     public static function change(array $input): array

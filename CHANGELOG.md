@@ -1,3 +1,8 @@
+## 1.27.0
+
+- Serve installed themes, plugins and CMS user display names for in-app dashboard counters.
+- Expose enabled page languages and locale-specific revisions, content and paths. Keep template, image and publication shared. Reject stale or unsupported translations.
+
 ## 1.26.0
 
 - Generate tenant page and member forms from native controls. Support safe section editing, sorting, publication and confirmed deletion with revision checks.

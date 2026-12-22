@@ -17,7 +17,7 @@ final class SiteControlPanel
             'modules', 'module_form', 'module_rows', 'module_create', 'module_update', 'module_delete' => (new SiteModules())->execute($input),
             'dashboard' => isset($input['open_widget']) ? DashboardEntry::issue($input['open_widget']) : (!empty($input['prefetch']) ? $this->snapshotBatch($input) : $this->dashboard()),
             'pages' => SitePageWorkspace::listing(),
-            'page' => $this->page((int) ($input['id'] ?? 0)),
+            'page' => $this->page((int) ($input['id'] ?? 0),$input['page_language']??null),
             'save_page' => isset($input['page_action']) ? SitePageWorkspace::change($input) : $this->savePage($input),
             'settings' => $this->settings(),
             'settings.operation' => (new ManualSiteSettings())->operation($input),
@@ -49,7 +49,12 @@ final class SiteControlPanel
             catch(\Throwable $e){if($action!=='members')report($e);}
         }
         foreach($listing['pages'] as $row){
-            try{$add('page:'.$row['id'],$this->page($row['id']));}
+            try{
+                $add('page:'.$row['id'],$this->page($row['id']));
+                foreach ($listing['languages'] as $language) {
+                    if (!$language['default']) $add('page:'.$row['id'].':'.$language['code'],$this->page($row['id'],$language['code']));
+                }
+            }
             catch(\Throwable $e){report($e);}
         }
         return ['digests'=>$digests,'changed'=>$changed];
@@ -58,7 +63,32 @@ final class SiteControlPanel
     private function dashboard(): array
     {
         $members = function_exists('is_plugin_active') && is_plugin_active('member');
-        return ['widgets' => (new SiteDashboard())->widgets(),
+        $widgets=(new SiteDashboard())->widgets();
+        foreach($widgets as &$widget){
+            $widget['section']=match($widget['key']){
+                'widget_total_themes'=>'themes','widget_total_plugins'=>'plugins','widget_total_users'=>'users','widget_total_pages'=>'pages',default=>null,
+            };
+            if($widget['section']==='themes')$widget['title']=app()->getLocale()==='ar'?'الثيم':'Themes';
+        }
+        unset($widget);
+        $lists=[];
+        foreach(array_column($widgets,'section') as $section){
+            if($section==='themes'){
+                foreach(\Alphasky\Theme\Facades\Manager::getAllThemes() as $id=>$theme){
+                    $lists['themes'][]=['name'=>$theme['name']??$id,'version'=>$theme['version']??'', 'active'=>$id===\Alphasky\Theme\Facades\Theme::getThemeName()];
+                }
+            }elseif($section==='users'){
+                $lists['users']=\Alphasky\ACL\Models\User::query()->orderBy('id')->get(['first_name','last_name','username'])
+                    ->map(fn($u)=>['name'=>trim($u->first_name.' '.$u->last_name)?:$u->username])->all();
+            }elseif($section==='plugins'){
+                foreach(\Alphasky\Base\Facades\BaseHelper::scanFolder(plugin_path()) as $key){
+                    $path=plugin_path($key.'/plugin.json');
+                    $info=is_file($path)?json_decode(file_get_contents($path),true):[];
+                    $lists['plugins'][]=['name'=>$info['name']??$key,'version'=>$info['version']??'','active'=>is_plugin_active($key)];
+                }
+            }
+        }
+        return ['widgets'=>$widgets,'directories'=>$lists,
             'members_enabled' => $members, 'site_name' => theme_option('site_title', config('app.name')),
             'url' => config('app.url')];
     }
@@ -82,10 +112,10 @@ final class SiteControlPanel
         return ['metadata'=>array_intersect_key($page->getAttributes(),array_flip(['description','template','image','status'])),'name'=>$page->name,'content'=>(string)$page->getRawOriginal('content'),'slug'=>(string)Slug::query()->where('reference_type',Page::class)->where('reference_id',$page->id)->value('key')];
     }
     private function hash(array $snapshot): string { return hash('sha256',json_encode($snapshot,JSON_THROW_ON_ERROR)); }
-    private function page(int $id): array
+    private function page(int $id, ?string $code=null): array
     {
         $page=Page::query()->find($id); if(!$page)throw new RuntimeException('page_unavailable');
-        $snapshot=$this->snapshot($page);$blocks=[];
+        $snapshot=PageLocales::read($id,$this->snapshot($page),$code,false);$blocks=[];
         foreach(self::chunks($snapshot['content']) as $index=>$chunk){
             if(!isset($chunk['name']))continue;
             $info=shortcode()->getAll()[$chunk['name']]??[];
@@ -98,7 +128,11 @@ final class SiteControlPanel
         $form=SiteEditorSchema::describe($page);
         $form['fields'][]=['name'=>'slug','type'=>'text','label'=>app()->getLocale()==='ar'?'مسار الصفحة':'Page slug'];
         $form['values']['slug']=$snapshot['slug'];
-        return SitePageWorkspace::editor($snapshot['content'],$blocks) + ['form'=>$form,'id'=>$id,'homepage'=>(int)theme_option('homepage_id')===$id,'name'=>$snapshot['name'],'slug'=>$snapshot['slug'],'version'=>$this->hash($snapshot),'blocks'=>$blocks,'content'=>$snapshot['content']];
+        if (!($snapshot['locale']['default']??true)) {
+            $form['fields']=array_values(array_filter($form['fields'],fn($f)=>in_array($f['name'],['name','description','slug'],true)));
+            $form['values']=['name'=>$snapshot['name'],'description'=>$snapshot['metadata']['description'],'slug'=>$snapshot['slug']];
+        }
+        return ['locale'=>$snapshot['locale']??null,'missing'=>$snapshot['missing']??false]+SitePageWorkspace::editor($snapshot['content'],$blocks) + ['form'=>$form,'id'=>$id,'homepage'=>(int)theme_option('homepage_id')===$id,'name'=>$snapshot['name'],'slug'=>$snapshot['slug'],'version'=>$this->hash($snapshot),'blocks'=>$blocks,'content'=>$snapshot['content']];
     }
 
     public static function decodeRows(string $value): array
@@ -134,7 +168,7 @@ final class SiteControlPanel
             $page=Page::query()->lockForUpdate()->find($input['id']);if(!$page)throw new RuntimeException('page_unavailable');
             $input['slug']=(string)($input['slug']??'');
             if($input['slug']===''&&(int)theme_option('homepage_id')!==(int)$page->id)throw new RuntimeException('invalid_slug');
-            $snapshot=$this->snapshot($page);if(!hash_equals($this->hash($snapshot),$input['version']))throw new RuntimeException('page_changed');
+            $snapshot=PageLocales::read($page->id,$this->snapshot($page),$input['page_language']??null,true);if(!hash_equals($this->hash($snapshot),$input['version']))throw new RuntimeException('page_changed');
             $chunks=self::chunks($snapshot['content']);$available=[];foreach($chunks as $i=>$chunk)if(isset($chunk['name']))$available[]=$i;
             if(array_diff(array_keys($input['edits']),$available))throw new RuntimeException('invalid_block_fields');
             $order=$input['order'];$sorted=$order;sort($sorted);if($sorted!==$available)throw new RuntimeException('invalid_block_order');
@@ -159,11 +193,16 @@ final class SiteControlPanel
             if($input['slug']!==''&&Slug::query()->where('key',$input['slug'])->where('prefix',$prefix)->when($slug,fn($q)=>$q->where('id','!=',$slug->id))->exists())throw new RuntimeException('slug_taken');
             $dir=storage_path('app/private/site-control');if(!is_dir($dir))mkdir($dir,0700,true);
             $backup=$dir.'/'.$page->id.'-'.$this->hash($snapshot).'.json';if(!is_file($backup)){file_put_contents($backup,json_encode($snapshot,JSON_THROW_ON_ERROR),LOCK_EX);chmod($backup,0600);}
-            // Raw write preserves visual-builder HTML rather than round-tripping it through a sanitizer.
-            DB::table('pages')->where('id',$page->id)->update(SiteEditorSchema::changes($page, array_diff_key($input['page_changes']??[],['name'=>1]))+['name'=>strip_tags($input['name']),'content'=>$content,'updated_at'=>now()]);
-            if($input['slug']!==''){$slug??=new Slug(['reference_type'=>Page::class,'reference_id'=>$page->id,'prefix'=>$prefix]);$slug->key=$input['slug'];$slug->save();}
+            if (!($snapshot['locale']['default']??true)) {
+                if($snapshot['missing'])$input['page_changes']['description']??=$snapshot['metadata']['description'];
+                PageLocales::save($page,$slug,$input,$content);
+            } else {
+                // Raw write preserves visual-builder HTML rather than round-tripping it through a sanitizer.
+                DB::table('pages')->where('id',$page->id)->update(SiteEditorSchema::changes($page, array_diff_key($input['page_changes']??[],['name'=>1]))+['name'=>strip_tags($input['name']),'content'=>$content,'updated_at'=>now()]);
+                if($input['slug']!==''){$slug??=new Slug(['reference_type'=>Page::class,'reference_id'=>$page->id,'prefix'=>$prefix]);$slug->key=$input['slug'];$slug->save();}
+            }
             \Illuminate\Support\Facades\Cache::flush();
-            return $this->page((int)$page->id);
+            return $this->page((int)$page->id,$input['page_language']??null);
         });
     }
 
