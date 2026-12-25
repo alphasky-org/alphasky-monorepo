@@ -1,3 +1,7 @@
+## 1.28.1
+
+- Discover generated guest API form actions on public pages and load their API-scoped question. Keep unrelated forms unchanged.
+
 ## 1.28.0
 
 - Require single-use local math verification for anonymous contact, enquiry, comment and reply submissions, including the contacts API. Accept Western and Arabic digits. Apply rate limits independently of session renewal.

@@ -1,6 +1,8 @@
 (() => {
     'use strict';
     const endpoint = new URL('question', document.currentScript.src);
+    const apiEndpoint = new URL('../api/v1/guest-message/question', document.currentScript.src);
+    const paths = JSON.parse(document.currentScript.dataset.guestPaths || '[]');
     const copy = {
         ar: ['تحقّق قبل الإرسال', 'الناتج', 'تغيير السؤال', 'جارٍ تحميل السؤال…', 'تعذّر تحميل السؤال. اضغط لتغييره.', 'محاولات كثيرة. انتظر دقيقة ثم غيّر السؤال.', 'تحقّق من الإجابة وحلّ السؤال الجديد.'],
         en: ['Verify before sending', 'Answer', 'New question', 'Loading question…', 'Could not load. Try a new question.', 'Too many attempts. Try again in a minute.', 'Check your answer and solve the new question.'],
@@ -12,8 +14,8 @@
     function mount(form) {
         if (active.has(form) || form.method.toLowerCase() !== 'post') return;
         const target = new URL(form.action, location.href);
-        if (target.origin !== location.origin || (!form.hasAttribute('data-guest-message') &&
-            !/\/(contact\/send|visitor-message\/send|share-inquiry\/send|fob-comment\/comments(?:\/[^/]+\/reply)?)\/?$/.test(target.pathname))) return;
+        if (target.origin !== location.origin || (!form.hasAttribute('data-guest-message') && !paths.includes(target.pathname) &&
+            !/\/(contact\/send|api\/v1\/contacts|visitor-message\/send|share-inquiry\/send|fob-comment\/comments(?:\/[^/]+\/reply)?)\/?$/.test(target.pathname))) return;
         // Comment replies sometimes clone the original form, including spent inputs.
         form.querySelectorAll('.as-guest-check').forEach(node => node.remove());
         const lang = (form.closest('[lang]')?.lang || document.documentElement.lang || 'en').split(/[-_]/)[0].toLowerCase();
@@ -49,7 +51,7 @@
             message.textContent = notice;
             math.textContent = loading;
             try {
-                const result = await fetch(endpoint, {cache: 'no-store', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(12000)});
+                const result = await fetch(target.pathname.includes('/api/') ? apiEndpoint : endpoint, {cache: 'no-store', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(12000)});
                 if (!result.ok) throw new Error(result.status);
                 const data = await result.json();
                 if (data.required === false) {
