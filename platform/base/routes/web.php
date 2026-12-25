@@ -14,6 +14,13 @@ use Alphasky\Base\Http\Middleware\RequiresJsonRequestMiddleware;
 
 use Illuminate\Support\Facades\Route;
 
+Route::get('guest-message/question', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'issue'])
+    ->middleware('web')->name('guest.message.question');
+Route::get('api/v1/guest-message/question', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'issue'])
+    ->middleware('api')->name('guest.message.api');
+Route::get('guest-message/client', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'client']);
+Route::get('guest-message/style', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'style']);
+
 Route::group(['namespace' => 'Alphasky\Base\Http\Controllers'], function (): void {
     AdminHelper::registerRoutes(function (): void {
         Route::group(['prefix' => 'system'], function (): void {

@@ -1,0 +1,85 @@
+<?php
+// php platform/base/tests/GuestMessageStandaloneTest.php /path/to/installed-cms
+use Alphasky\Base\Http\Middleware\GuestMessageCaptcha;
+use Alphasky\Base\Supports\GuestQuestion;
+use Illuminate\Auth\GenericUser;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Session\ArraySessionHandler;
+use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
+
+$root = $argv[1] ?? throw new InvalidArgumentException('CMS path required');
+require $root.'/vendor/autoload.php';
+$app = require $root.'/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['cache.default'=>'array','cache.limiter'=>'array','auth.guards.member'=>['driver'=>'session','provider'=>'users']]);
+RateLimiter::swap(new Illuminate\Cache\RateLimiter(Cache::store('array')));
+$checks = 0;
+function expectGuest($valid, $name) {
+    global $checks;
+    if (!$valid) throw new RuntimeException($name);
+    $checks++;
+}
+function submission(string $uri, array $data=[], string $method='POST', string $guard='web'): Request {
+    $req = Request::create('https://site.test/'.$uri, $method, $data, [], [], ['HTTP_ACCEPT'=>'application/json']);
+    $route = (new Route($method, $uri, fn()=>null))->middleware($guard);
+    $req->setRouteResolver(fn()=>$route);
+    if ($guard !== 'api') $req->setLaravelSession(new Store('test', new ArraySessionHandler(30)));
+    return $req;
+}
+function testFields(Request $request): array {
+    $q = GuestQuestion::issue($request);
+    expectGuest(!isset($q['answer']), 'answer leak');
+    preg_match('/\((\d+) (.) (\d+)\) × (\d+)/u', $q['question'], $m);
+    $answer = ($m[2] === '+' ? $m[1]+$m[3] : $m[1]-$m[3])*$m[4];
+    return ['guest_challenge'=>$q['id'], 'guest_answer'=>strtr((string)$answer,
+        array_combine(str_split('0123456789'), preg_split('//u','٠١٢٣٤٥٦٧٨٩',-1,PREG_SPLIT_NO_EMPTY)))];
+}
+$gate = new GuestMessageCaptcha();
+$next = function($req) {
+    expectGuest(!$req->hasAny(['guest_answer','guest_challenge']), 'consumed fields must not be persisted');
+    return response('accepted');
+};
+foreach (['contact/send','ar/contact/send','visitor-message/send','share-inquiry/send','fob-comment/comments','fob-comment/comments/1/reply','api/v1/contacts','custom-query'] as $path) {
+    $guard = $path === 'custom-query' ? 'guest.message' : (str_starts_with($path,'api/') ? 'api' : 'web');
+    $req = submission($path, ['user_id'=>1, 'member'=>true], 'POST', $guard);
+    expectGuest($gate->handle($req,$next)->getStatusCode() === 422, "missing $path");
+    $values = testFields($req);
+    $req->merge($values);
+    $other = submission($path, $values, 'POST', $guard);
+    if ($guard !== 'api') expectGuest(!GuestQuestion::consume($other), 'session binding');
+    expectGuest($gate->handle($req,$next)->getStatusCode() === 200, "valid $path");
+    $req->merge($values);
+    expectGuest(!GuestQuestion::consume($req), 'replay');
+    Cache::store('array')->flush();
+}
+foreach (['login','register','search','checkout','admin/contacts','api/v1/payment'] as $path) {
+    expectGuest(!GuestMessageCaptcha::protects(submission($path)), $path);
+}
+$req = submission('contact/send');
+$fields = testFields($req);
+$req->merge(['guest_answer'=>['bad']] + $fields);
+expectGuest(!GuestQuestion::consume($req), 'malformed');
+$req->merge($fields);
+expectGuest(!GuestQuestion::consume($req), 'failed answer consumed');
+$req->merge(testFields($req));
+Illuminate\Support\Carbon::setTestNow(now()->addMinutes(11));
+expectGuest(!GuestQuestion::consume($req),'expired');
+Illuminate\Support\Carbon::setTestNow();
+foreach (['member','web'] as $guard) {
+    Auth::guard($guard)->setUser(new GenericUser(['id'=>5]));
+    expectGuest($gate->handle(submission('contact/send'),$next)->isOk(), "$guard session");
+    Auth::guard($guard)->forgetUser();
+}
+for ($i=0;$i<13;$i++) $response=$gate->handle(submission('contact/send'),$next);
+expectGuest($response->getStatusCode()===429 && $response->headers->has('Retry-After'), 'submit limit');
+for ($i=0;$i<31;$i++) $retry=GuestQuestion::retryAfter($req, 'issue', 30);
+expectGuest($retry>0, 'issue limit');
+$get = submission('contact', [], 'GET');
+$html = '<body><form data-guest-message method="post"></form></body>';
+$render = fn()=>response($html,200,['Content-Type'=>'text/html']);
+expectGuest(str_contains($gate->handle($get,$render)->getContent(),'data-guest-client'), 'custom form loader');
+echo "$checks guest-message checks passed\n";

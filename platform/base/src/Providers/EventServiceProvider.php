@@ -96,6 +96,9 @@ class EventServiceProvider extends ServiceProvider
             $router->pushMiddlewareToGroup('web', AdminLocaleMiddleware::class);
             $router->pushMiddlewareToGroup('web', HttpsProtocolMiddleware::class);
             $router->pushMiddlewareToGroup('web', HttpSecurityHeaders::class);
+            $router->aliasMiddleware('guest.message', \Alphasky\Base\Http\Middleware\GuestMessageCaptcha::class);
+            $router->pushMiddlewareToGroup('web', \Alphasky\Base\Http\Middleware\GuestMessageCaptcha::class);
+            $router->pushMiddlewareToGroup('api', \Alphasky\Base\Http\Middleware\GuestMessageCaptcha::class);
             $router->aliasMiddleware('preventDemo', DisableInDemoModeMiddleware::class);
             $router->middlewareGroup('core', [CoreMiddleware::class]);
 

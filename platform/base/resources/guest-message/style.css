@@ -1,0 +1,25 @@
+.as-guest-check {
+    box-sizing: border-box; grid-column: 1 / -1; flex: 1 0 100%; width: 100%; min-width: 0;
+    margin-block: 1rem; padding: 14px; border: 1px solid #cbd5e1; border-radius: 12px;
+    background: #f8fafc; color: #172b46; text-align: start; line-height: 1.5;
+}
+form .as-guest-check label { display: block; margin: 0 0 8px; font: inherit; font-weight: 600; color: inherit; }
+.as-guest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.as-guest-row bdi { font: 600 18px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: inherit; }
+form .as-guest-check .as-guest-row input:not([type=hidden]) {
+    box-sizing: border-box; padding: 6px 10px; margin: 0; height: 44px; min-width: 0;
+    font: inherit; font-size: 16px; border: 1px solid #8796ac; border-radius: 8px;
+    background: #fff; color: #172b46; width: 6rem; text-align: center; box-shadow: none;
+}
+form .as-guest-check .as-guest-row input[type=button] {
+    width: auto; max-width: 100%; cursor: pointer; color: #144684; background: #e5effc;
+    border-color: #bcd2ee; font-weight: 600; margin-inline-start: auto;
+}
+form .as-guest-check input::placeholder { color: #52617a; opacity: 1; }
+form .as-guest-check input:focus-visible { outline: 3px solid #245fd0; outline-offset: 2px; }
+form .as-guest-check input:disabled { opacity: .68; cursor: wait; }
+form .as-guest-check small:not(:empty) { display: block; margin-top: 8px; color: #a21d2c; font-size: 15px; }
+@media (prefers-color-scheme: dark) {
+    .as-guest-check { background: #162239; color: #f1f5f9; border-color: #51617a; }
+    form .as-guest-check small:not(:empty) { color: #ffb6b6; }
+}

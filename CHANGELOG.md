@@ -1,3 +1,9 @@
+## 1.28.0
+
+- Require single-use local math verification for anonymous contact, enquiry, comment and reply submissions, including the contacts API. Accept Western and Arabic digits. Apply rate limits independently of session renewal.
+- New public message forms use the guest.message middleware on POST and the data-guest-message attribute on the form. Existing contact and enquiry URLs are covered automatically. Signed-in users, members and customers skip the question.
+- Guest API clients should fetch GET /api/v1/guest-message/question, then include guest_challenge (id) and guest_answer with POST /api/v1/contacts. Request a new question after each attempt. The challenge expires in ten minutes. Respect Retry-After on HTTP 429. This does not enable a disabled API.
+
 ## 1.27.0
 
 - Serve installed themes, plugins and CMS user display names for in-app dashboard counters.
