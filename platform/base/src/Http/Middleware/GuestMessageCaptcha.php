@@ -103,7 +103,7 @@ final class GuestMessageCaptcha
         }
         $paths = e(json_encode($custom, JSON_THROW_ON_ERROR));
         $base = e(url('/guest-message'));
-        $assets = '<link rel="stylesheet" href="'.$base.'/style?v=2">'
+        $assets = '<link rel="stylesheet" href="'.$base.'/style?v=3">'
             .'<script data-guest-client data-guest-paths="'.$paths.'" defer src="'.$base.'/client?v=2"></script>';
         $response->setContent(substr_replace($html, $assets, $pos, 0));
         $response->headers->remove('Content-Length');

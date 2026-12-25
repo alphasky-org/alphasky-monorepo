@@ -1,3 +1,7 @@
+## 1.28.2
+
+- Keep the guest verification label and error text legible when a theme overrides form colours in dark mode.
+
 ## 1.28.1
 
 - Discover generated guest API form actions on public pages and load their API-scoped question. Keep unrelated forms unchanged.
