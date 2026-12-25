@@ -18,6 +18,10 @@ Route::get('guest-message/question', [\Alphasky\Base\Http\Controllers\GuestQuest
     ->middleware('web')->name('guest.message.question');
 Route::get('api/v1/guest-message/question', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'issue'])
     ->middleware('api')->name('guest.message.api');
+Route::get('guest-message/image/{id}', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'image'])
+    ->where('id', '[0-9a-f]{48}')->middleware('web')->name('guest.message.image');
+Route::get('api/v1/guest-message/image/{id}', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'image'])
+    ->where('id', '[0-9a-f]{48}')->middleware('api')->name('guest.message.api-image');
 Route::get('guest-message/client', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'client']);
 Route::get('guest-message/style', [\Alphasky\Base\Http\Controllers\GuestQuestionController::class, 'style']);
 

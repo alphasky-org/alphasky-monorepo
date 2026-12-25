@@ -44,19 +44,44 @@ final class GuestQuestion
 
     public static function issue(Request $request): array
     {
-        $a = random_int(11, 28);
-        $b = random_int(2, 9);
-        $c = random_int(2, 5);
-        $plus = random_int(0, 1);
         $id = bin2hex(random_bytes(24));
-        $answer = ($plus ? $a + $b : $a - $b) * $c;
+        $answer = sprintf('%04d', random_int(0, 9999));
         abort_unless(Cache::put(self::key($request, $id), $answer, self::TTL), 503);
+        $prefix = $request->is('api/*') ? 'api/v1/' : '';
 
         return [
             'id' => $id,
-            'question' => "($a ".($plus ? '+' : '−')." $b) × $c",
+            'image_url' => url($prefix.'guest-message/image/'.$id),
+            'digits' => 4,
             'expires_in' => self::TTL,
         ];
+    }
+
+    public static function image(Request $request, string $id): string
+    {
+        $code = Cache::get(self::key($request, $id));
+        abort_unless(is_string($code) && preg_match('/\A[0-9]{4}\z/', $code), 404);
+        $canvas = imagecreatetruecolor(252, 92);
+        $paper = imagecolorallocate($canvas, 237, 245, 255);
+        $ink = imagecolorallocate($canvas, 19, 49, 99);
+        $accent = imagecolorallocate($canvas, 39, 69, 141);
+        $dot = imagecolorallocate($canvas, 180, 202, 234);
+        imagefill($canvas, 0, 0, $paper);
+        for ($i = 0; $i < 140; $i++) {
+            imagefilledellipse($canvas, random_int(0, 251), random_int(0, 91), 3, 3, $dot);
+        }
+        $font = __DIR__.'/../../public/fonts/Roboto-Bold.ttf';
+        foreach (str_split($code) as $i => $digit) {
+            imagettftext($canvas, 42, random_int(-6, 6), 29 + 54 * $i, 67 + random_int(-4, 4),
+                $i % 2 ? $accent : $ink, $font, $digit);
+        }
+        ob_start();
+        try {
+            imagepng($canvas);
+            return ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
     }
 
     public static function consume(Request $request): bool
@@ -74,7 +99,7 @@ final class GuestQuestion
             }
 
             $value = $request->input('guest_answer');
-            if (! is_int($value) && ! is_string($value)) {
+            if (! is_string($value) && ! is_int($value)) {
                 return false;
             }
             $digits = strtr(trim((string) $value), array_combine(
@@ -82,7 +107,7 @@ final class GuestQuestion
                 str_split('01234567890123456789')
             ));
 
-            return preg_match('/\A[0-9]{1,3}\z/', $digits) && (int) $digits === (int) $expected;
+            return is_string($expected) && preg_match('/\A[0-9]{4}\z/', $digits) && hash_equals($expected, $digits);
         });
     }
 }

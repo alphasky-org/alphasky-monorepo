@@ -7,6 +7,13 @@
 form .as-guest-check > label { display: block; margin: 0 0 8px; font: inherit; font-weight: 600; color: var(--guest-text) !important; }
 .as-guest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .as-guest-row bdi { font: 600 18px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--guest-text) !important; }
+form .as-guest-check .as-guest-row bdi img {
+    display: block; width: 126px; height: 46px; max-width: 100%; margin: 0;
+    border-radius: 8px; border: 1px solid #bcd2ee; box-sizing: border-box;
+}
+form .as-guest-check input[name=guest_answer]:not(:placeholder-shown) {
+    font-variant-numeric: tabular-nums; letter-spacing: .15em;
+}
 form .as-guest-check .as-guest-row input:not([type=hidden]) {
     box-sizing: border-box; padding: 6px 10px; margin: 0; height: 44px; min-width: 0;
     font: inherit; font-size: 16px; border: 1px solid #8796ac; border-radius: 8px;

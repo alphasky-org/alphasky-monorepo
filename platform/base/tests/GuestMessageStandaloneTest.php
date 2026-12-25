@@ -32,11 +32,25 @@ function submission(string $uri, array $data=[], string $method='POST', string $
 }
 function testFields(Request $request): array {
     $q = GuestQuestion::issue($request);
-    expectGuest(!isset($q['answer']), 'answer leak');
-    preg_match('/\((\d+) (.) (\d+)\) × (\d+)/u', $q['question'], $m);
-    $answer = ($m[2] === '+' ? $m[1]+$m[3] : $m[1]-$m[3])*$m[4];
+    expectGuest(!isset($q['answer']) && !isset($q['question']) && $q['digits'] === 4, 'image only');
+    $key = (new ReflectionMethod(GuestQuestion::class, 'key'))->invoke(null, $request, $q['id']);
+    $answer = Cache::get($key);
+    expectGuest(is_string($answer) && preg_match('/^[0-9]{4}$/D', $answer), 'four random digits');
+    expectGuest(str_ends_with($q['image_url'], '/guest-message/image/'.$q['id']), 'image location');
+    $picture = GuestQuestion::image($request, $q['id']);
+    expectGuest(getimagesizefromstring($picture)['mime'] === 'image/png', 'valid PNG');
     return ['guest_challenge'=>$q['id'], 'guest_answer'=>strtr((string)$answer,
         array_combine(str_split('0123456789'), preg_split('//u','٠١٢٣٤٥٦٧٨٩',-1,PREG_SPLIT_NO_EMPTY)))];
+}
+foreach ([['0124','٠١٢٤',true], ['0124','124',false], ['5555','5555',true], ['0000','۰۰۰۰',true],
+          ['0765','0764',false], ['1234','01234',false], ['1234','12a4',false]] as [$code,$input,$expected]) {
+    $req = submission('contact/send');
+    $id = GuestQuestion::issue($req)['id'];
+    $key = (new ReflectionMethod(GuestQuestion::class, 'key'))->invoke(null, $req, $id);
+    Cache::put($key, $code, 60);
+    $req->merge(['guest_challenge'=>$id,'guest_answer'=>$input]);
+    expectGuest(GuestQuestion::consume($req) === $expected, 'four digit validation');
+    expectGuest(!Cache::has($key), 'discard code on attempt');
 }
 $gate = new GuestMessageCaptcha();
 $next = function($req) {

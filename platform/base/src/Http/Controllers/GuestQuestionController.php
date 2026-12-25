@@ -23,6 +23,19 @@ final class GuestQuestionController
         return response()->json(['required' => true] + GuestQuestion::issue($request), 200, $headers);
     }
 
+    public function image(Request $request, string $id): Response
+    {
+        if ($retry = GuestQuestion::retryAfter($request, 'image', 60)) {
+            return response('', 429, ['Retry-After' => $retry, 'Cache-Control' => 'no-store']);
+        }
+
+        return response(GuestQuestion::image($request, $id), 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function client(): Response
     {
         return $this->asset('client.js', 'application/javascript');

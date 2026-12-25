@@ -1,3 +1,8 @@
+## 1.29.0
+
+- Replace guest math questions with a locally generated image of four random digits. Accept Western, Arabic and Persian digits and keep leading zeros. Reuse single-use verification, throttling and authenticated exemptions.
+- Guest clients now render the image_url returned by the question endpoint and submit guest_answer as a four-character string. Fetch the private PNG with the same session or API client. PHP GD with FreeType and the bundled Roboto font are required.
+
 ## 1.28.2
 
 - Keep the guest verification label and error text legible when a theme overrides form colours in dark mode.

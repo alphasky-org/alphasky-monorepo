@@ -4,9 +4,9 @@
     const apiEndpoint = new URL('../api/v1/guest-message/question', document.currentScript.src);
     const paths = JSON.parse(document.currentScript.dataset.guestPaths || '[]');
     const copy = {
-        ar: ['تحقّق قبل الإرسال', 'الناتج', 'تغيير السؤال', 'جارٍ تحميل السؤال…', 'تعذّر تحميل السؤال. اضغط لتغييره.', 'محاولات كثيرة. انتظر دقيقة ثم غيّر السؤال.', 'تحقّق من الإجابة وحلّ السؤال الجديد.'],
-        en: ['Verify before sending', 'Answer', 'New question', 'Loading question…', 'Could not load. Try a new question.', 'Too many attempts. Try again in a minute.', 'Check your answer and solve the new question.'],
-        ru: ['Проверка перед отправкой', 'Ответ', 'Другой вопрос', 'Загрузка…', 'Не удалось загрузить. Выберите другой вопрос.', 'Повторите через минуту.', 'Проверьте ответ и решите новый пример.']
+        ar: ['اكتب الأرقام الأربعة كما تظهر', 'الرمز', 'تغيير الرمز', 'جارٍ تحميل الرمز…', 'تعذّر تحميل الرمز. اضغط لتغييره.', 'محاولات كثيرة. انتظر دقيقة ثم غيّر الرمز.', 'اكتب الأرقام الأربعة الجديدة.'],
+        en: ['Enter the four digits shown', 'Code', 'New code', 'Loading code…', 'Unable to load. Try a new code.', 'Too many attempts. Try again in a minute.', 'Enter the four new digits.'],
+        ru: ['Введите четыре цифры с картинки', 'Код', 'Новый код', 'Загрузка…', 'Не удалось загрузить код. Обновите его.', 'Повторите через минуту.', 'Введите четыре новые цифры.']
     };
     const active = new WeakMap();
     let sequence = 0;
@@ -25,17 +25,17 @@
         box.className = 'as-guest-check';
         box.dir = lang === 'ar' ? 'rtl' : 'ltr';
         box.innerHTML = '<label></label><div class="as-guest-row"><bdi dir="ltr" aria-live="polite"></bdi>' +
-            '<input name="guest_answer" type="text" dir="ltr" inputmode="numeric" maxlength="3" autocomplete="off" required>' +
+            '<input name="guest_answer" type="text" dir="ltr" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9٠-٩۰-۹]{4}" autocomplete="off" required>' +
             '<input type="button"><input type="hidden" name="guest_challenge"></div><small role="alert"></small>';
         const title = box.querySelector('label');
-        const math = box.querySelector('bdi');
+        const display = box.querySelector('bdi');
         const [answer, change, token] = box.querySelectorAll('input');
         const message = box.querySelector('small');
         title.htmlFor = answer.id = id;
         title.textContent = label;
-        math.id = id + '-question';
+        display.id = id + '-question';
         message.id = id + '-error';
-        answer.setAttribute('aria-describedby', math.id + ' ' + message.id);
+        answer.setAttribute('aria-describedby', display.id + ' ' + message.id);
         answer.placeholder = placeholder;
         change.value = refresh;
         const submit = form.querySelector('[type="submit"],button:not([type])');
@@ -49,7 +49,7 @@
             pending = change.disabled = answer.readOnly = true;
             token.defaultValue = answer.value = '';
             message.textContent = notice;
-            math.textContent = loading;
+            display.textContent = loading;
             try {
                 const result = await fetch(target.pathname.includes('/api/') ? apiEndpoint : endpoint, {cache: 'no-store', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(12000)});
                 if (!result.ok) throw new Error(result.status);
@@ -58,13 +58,17 @@
                     box.remove();
                     return;
                 }
-                if (!data.id || !data.question) throw new Error();
-                math.textContent = data.question + ' =';
+                if (!data.id || data.digits !== 4 || !data.image_url) throw new Error();
+                const image = new Image(126, 46);
+                image.alt = placeholder;
+                image.src = data.image_url;
+                await image.decode();
+                display.replaceChildren(image);
                 token.defaultValue = data.id;
                 expires = Date.now() + data.expires_in * 1000;
                 answer.readOnly = false;
             } catch (error) {
-                math.textContent = '';
+                display.textContent = '';
                 message.textContent = error.message === '429' ? wait : failed;
             } finally {
                 pending = change.disabled = false;
@@ -72,7 +76,11 @@
         }
         active.set(form, renew);
         change.onclick = () => renew().then(() => answer.focus());
-        answer.oninput = () => { message.textContent = ''; answer.removeAttribute('aria-invalid'); };
+        answer.oninput = () => {
+            answer.value = answer.value.replace(/[^0-9٠-٩۰-۹]/g, '');
+            message.textContent = '';
+            answer.removeAttribute('aria-invalid');
+        };
         new MutationObserver(() => {
             if (answer.getAttribute('aria-invalid') === 'true') message.textContent = wrong;
         }).observe(answer, {attributes: true, attributeFilter: ['aria-invalid']});

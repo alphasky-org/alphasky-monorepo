@@ -61,7 +61,7 @@ final class GuestMessageCaptcha
         $ar = str_starts_with(app()->getLocale(), 'ar') || $request->header('X-Guest-Language') === 'ar';
         $message = $retry
             ? ($ar ? 'محاولات كثيرة. انتظر دقيقة ثم حاول مجددًا.' : 'Too many attempts. Wait a minute and try again.')
-            : ($ar ? 'الإجابة غير صحيحة أو انتهت صلاحية السؤال. أجب عن السؤال الجديد.' : 'Incorrect or expired answer. Please solve the new question.');
+            : ($ar ? 'الرمز غير صحيح أو انتهت صلاحيته. اكتب الأرقام الأربعة الجديدة.' : 'Incorrect or expired code. Enter the four new digits.');
         $status = $retry ? 429 : 422;
         $headers = ['Cache-Control' => 'private, no-store'];
         if ($retry) {
@@ -103,8 +103,8 @@ final class GuestMessageCaptcha
         }
         $paths = e(json_encode($custom, JSON_THROW_ON_ERROR));
         $base = e(url('/guest-message'));
-        $assets = '<link rel="stylesheet" href="'.$base.'/style?v=3">'
-            .'<script data-guest-client data-guest-paths="'.$paths.'" defer src="'.$base.'/client?v=2"></script>';
+        $assets = '<link rel="stylesheet" href="'.$base.'/style?v=4">'
+            .'<script data-guest-client data-guest-paths="'.$paths.'" defer src="'.$base.'/client?v=4"></script>';
         $response->setContent(substr_replace($html, $assets, $pos, 0));
         $response->headers->remove('Content-Length');
     }
