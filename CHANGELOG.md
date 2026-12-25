@@ -1,3 +1,8 @@
+## 1.29.1
+
+- Keep the guest code, circular refresh control and answer in one row. Fit narrow phones, follow the form’s text direction and show a subtle spin during refresh when motion is enabled.
+- Refine the local image for readability. Keep the accessible action name, restore focus to the answer and retain the visitor's other fields.
+
 ## 1.29.0
 
 - Replace guest math questions with a locally generated image of four random digits. Accept Western, Arabic and Persian digits and keep leading zeros. Reuse single-use verification, throttling and authenticated exemptions.

@@ -62,17 +62,23 @@ final class GuestQuestion
         $code = Cache::get(self::key($request, $id));
         abort_unless(is_string($code) && preg_match('/\A[0-9]{4}\z/', $code), 404);
         $canvas = imagecreatetruecolor(252, 92);
-        $paper = imagecolorallocate($canvas, 237, 245, 255);
+        $paper = imagecolorallocate($canvas, 239, 245, 255);
         $ink = imagecolorallocate($canvas, 19, 49, 99);
         $accent = imagecolorallocate($canvas, 39, 69, 141);
-        $dot = imagecolorallocate($canvas, 180, 202, 234);
+        $dot = imagecolorallocate($canvas, 186, 207, 240);
         imagefill($canvas, 0, 0, $paper);
-        for ($i = 0; $i < 140; $i++) {
+        $wave = imagecolorallocate($canvas, 205, 222, 248);
+        $phase = random_int(0, 62) / 10;
+        for ($x = 0; $x < 252; $x++) {
+            $y = (int) round(46 + 17 * sin($phase + $x / 36));
+            imageline($canvas, $x, $y, $x, $y + 2, $wave);
+        }
+        for ($i = 0; $i < 66; $i++) {
             imagefilledellipse($canvas, random_int(0, 251), random_int(0, 91), 3, 3, $dot);
         }
         $font = __DIR__.'/../../public/fonts/Roboto-Bold.ttf';
         foreach (str_split($code) as $i => $digit) {
-            imagettftext($canvas, 42, random_int(-6, 6), 29 + 54 * $i, 67 + random_int(-4, 4),
+            imagettftext($canvas, 42, random_int(-4, 4), 29 + 54 * $i, 66 + random_int(-2, 2),
                 $i % 2 ? $accent : $ink, $font, $digit);
         }
         ob_start();

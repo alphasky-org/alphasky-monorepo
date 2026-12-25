@@ -24,20 +24,40 @@
         const box = document.createElement('div');
         box.className = 'as-guest-check';
         box.dir = lang === 'ar' ? 'rtl' : 'ltr';
-        box.innerHTML = '<label></label><div class="as-guest-row"><bdi dir="ltr" aria-live="polite"></bdi>' +
-            '<input name="guest_answer" type="text" dir="ltr" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9٠-٩۰-۹]{4}" autocomplete="off" required>' +
-            '<input type="button"><input type="hidden" name="guest_challenge"></div><small role="alert"></small>';
+        // Some existing enquiry forms use the first <button> as their submit control.
+        box.innerHTML = `
+            <label>
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2.5 20 6v6c0 4.3-3.6 7.5-8 9.5C7.6 19.5 4 16.3 4 12V6z"/>
+                    <path d="m8.5 11.8 2.3 2.3 4.8-4.8"/>
+                </svg>
+            </label>
+            <div class="as-guest-row">
+                <div class="as-guest-code">
+                    <bdi dir="ltr" aria-live="polite"></bdi>
+                    <span class="as-guest-refresh">
+                        <input type="button" value="">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 10a8.2 8.2 0 1 0-.6 5.9M20 4.5V10h-5.5"/>
+                        </svg>
+                    </span>
+                </div>
+                <input name="guest_answer" type="text" dir="ltr" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9٠-٩۰-۹]{4}" autocomplete="off" required>
+                <input type="hidden" name="guest_challenge">
+            </div>
+            <small role="alert"></small>`;
         const title = box.querySelector('label');
         const display = box.querySelector('bdi');
-        const [answer, change, token] = box.querySelectorAll('input');
+        const [change, answer, token] = box.querySelectorAll('input');
         const message = box.querySelector('small');
         title.htmlFor = answer.id = id;
-        title.textContent = label;
+        title.append(label);
         display.id = id + '-question';
         message.id = id + '-error';
         answer.setAttribute('aria-describedby', display.id + ' ' + message.id);
         answer.placeholder = placeholder;
-        change.value = refresh;
+        change.title = refresh;
+        change.setAttribute('aria-label', refresh);
         const submit = form.querySelector('[type="submit"],button:not([type])');
         if (submit) submit.before(box);
         else form.append(box);
@@ -49,7 +69,9 @@
             pending = change.disabled = answer.readOnly = true;
             token.defaultValue = answer.value = '';
             message.textContent = notice;
-            display.textContent = loading;
+            box.setAttribute('aria-busy', 'true');
+            display.replaceChildren();
+            display.setAttribute('aria-label', loading);
             try {
                 const result = await fetch(target.pathname.includes('/api/') ? apiEndpoint : endpoint, {cache: 'no-store', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(12000)});
                 if (!result.ok) throw new Error(result.status);
@@ -71,11 +93,16 @@
                 display.textContent = '';
                 message.textContent = error.message === '429' ? wait : failed;
             } finally {
+                display.removeAttribute('aria-label');
+                box.removeAttribute('aria-busy');
                 pending = change.disabled = false;
             }
         }
         active.set(form, renew);
-        change.onclick = () => renew().then(() => answer.focus());
+        change.onclick = async () => {
+            await renew();
+            (answer.readOnly ? change : answer).focus({preventScroll: true});
+        };
         answer.oninput = () => {
             answer.value = answer.value.replace(/[^0-9٠-٩۰-۹]/g, '');
             message.textContent = '';
