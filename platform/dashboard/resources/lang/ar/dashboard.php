@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'in_last_30_days' => 'خلال آخر 30 يومًا أُضيف :count',
     'view_all' => 'عرض الكل',
     'update_position_success' => 'تم تحديث موضع القطعة بنجاح!',
     'hide_success' => 'تم تحديث القطعة بنجاح!',

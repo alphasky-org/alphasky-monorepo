@@ -47,3 +47,6 @@ $avatar=view('core/dashboard::partials.avatar',['name'=>'مريم علي'])->ren
 verifyWidget(str_contains($avatar,'مع'),'Arabic initials');
 Auth::forgetGuards();
 verifyWidget($instance->setViewAllRoute($link)->setAutoLoad(false)->target()===null && !$instance->isAutoLoad(),'No anonymous list link');
+verifyWidget($instance->getStatsDescription()===null,'Descriptions are optional');
+verifyWidget($instance->setStatsDescription('Available')->getStatsDescription()==='Available','Plain stat description');
+verifyWidget($instance->setStatsDescription(fn ($widget) => $widget===$instance ? 'Recent' : null)->getStatsDescription()==='Recent','Lazy stat description');

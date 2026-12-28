@@ -1,4 +1,4 @@
-@props(['label', 'value' => 0, 'icon' => null, 'url' => null, 'color' => 'primary', 'column' => null])
+@props(['label', 'value' => 0, 'icon' => null, 'url' => null, 'color' => 'primary', 'column' => null, 'description' => null])
 
 @php
     $tag = $url ? 'a' : 'div';
@@ -34,6 +34,9 @@
                         <span>{{ $value }}</span>
                     @endif
                 </div>
+                @if (filled($description))
+                    <div class="small text-wrap">{{ $description }}</div>
+                @endif
             </div>
             <div class="visual ps-1 position-absolute end-0">
                 @if ($icon)

@@ -1,3 +1,7 @@
+## 1.29.5
+
+- Render optional descriptions for authorized dashboard statistics and translate recent activity counts in English and Arabic.
+
 ## 1.29.4
 
 - Support optional automatic loading and permission-checked links for dashboard widgets. Store reports, recent orders, blog and contact widgets can now register on the shared dashboard.

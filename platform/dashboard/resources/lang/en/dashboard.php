@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'in_last_30_days' => ':count new in the last 30 days',
     'view_all' => 'View all',
     'update_position_success' => 'Update widget position successfully!',
     'hide_success' => 'Update widget successfully!',

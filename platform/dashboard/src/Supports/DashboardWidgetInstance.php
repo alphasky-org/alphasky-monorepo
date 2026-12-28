@@ -37,6 +37,8 @@ class DashboardWidgetInstance
 
     protected int|string|Closure $statsTotal = 0;
 
+    protected string|Closure|null $statsDescription = null;
+
     protected bool $hasLoadCallback = false;
 
     protected array $settings = [];
@@ -231,6 +233,18 @@ class DashboardWidgetInstance
         return $this;
     }
 
+    public function setStatsDescription(string|Closure|null $description): self
+    {
+        $this->statsDescription = $description;
+
+        return $this;
+    }
+
+    public function getStatsDescription(): ?string
+    {
+        return value($this->statsDescription, $this);
+    }
+
     public function isHasLoadCallback(): bool
     {
         return $this->hasLoadCallback;
@@ -300,6 +314,8 @@ class DashboardWidgetInstance
         }
 
         $widget->statsTotal = $this->getStatsTotal();
+        $widget->statsDescription = ! $widgetSetting || (int) $widgetSetting->status === 1
+            ? $this->getStatsDescription() : null;
 
         $widgets[$this->key] = [
             'id' => $widget->id,
