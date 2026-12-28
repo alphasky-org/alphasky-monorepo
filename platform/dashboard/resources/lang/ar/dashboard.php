@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'view_all' => 'عرض الكل',
     'update_position_success' => 'تم تحديث موضع القطعة بنجاح!',
     'hide_success' => 'تم تحديث القطعة بنجاح!',
     'confirm_hide' => 'هل أنت متأكد؟',

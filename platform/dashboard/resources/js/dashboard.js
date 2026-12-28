@@ -32,7 +32,21 @@ class BDashboard {
             .makeWithoutErrorHandler()
             .get(url, data)
             .then(({ data }) => {
+                $widget.find('[data-bb-chart]').each((_, el) => $(el).data('chart-instance')?.destroy())
                 $widget.html(data.data)
+                if (window.ApexCharts) {
+                    $widget.find('[data-bb-chart]').each((_, element) => {
+                        const options = $(element).data('bb-chart')
+                        if (!options || !Array.isArray(options.series)) return
+                        if (Array.isArray(options.colors)) {
+                            const styles = getComputedStyle(element)
+                            options.colors = options.colors.map((color) => styles.getPropertyValue('--tblr-' + color).trim() || color)
+                        }
+                        const chart = new window.ApexCharts(element, options)
+                        $(element).data('chart-instance', chart)
+                        chart.render()
+                    })
+                }
 
                 if (typeof callback !== 'undefined') {
                     callback()
@@ -96,7 +110,7 @@ class BDashboard {
     }
 
     init() {
-        $('[data-bb-toggle="widgets-list"]').on('click', '.page-link', (e) => {
+        $('[data-bb-toggle="widgets-list"]').on('click', '.page-link, [data-bb-widget-link]', (e) => {
             e.preventDefault()
             const $this = $(e.currentTarget)
             const href = $this.prop('href')
@@ -127,6 +141,14 @@ class BDashboard {
 $(() => {
     new BDashboard().init()
     window.BDashboard = BDashboard
+
+    $('.widget-item[data-bb-auto-load="true"]').each((_, element) => {
+        const widget = $(element)
+        const url = widget.data('url')
+        if (url) {
+            BDashboard.loadWidget(widget.find('.widget-content'), url)
+        }
+    })
 
     $(document)
         .on('submit', '[data-bb-toggle="widgets-management-modal"] form', function (event) {

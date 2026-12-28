@@ -23,6 +23,10 @@ class DashboardWidgetInstance
 
     protected string $route;
 
+    protected ?string $viewAllRoute = null;
+
+    protected bool $autoLoad = false;
+
     protected string $bodyClass = '';
 
     protected bool $isEqualHeight = true;
@@ -111,6 +115,48 @@ class DashboardWidgetInstance
         $this->route = $route;
 
         return $this;
+    }
+
+    public function setViewAllRoute(?string $route): self
+    {
+        $this->viewAllRoute = $route;
+
+        return $this;
+    }
+
+    public function getViewAllRoute(): ?string
+    {
+        return $this->viewAllRoute;
+    }
+
+    public function setAutoLoad(bool $enabled = true): self
+    {
+        $this->autoLoad = $enabled;
+
+        return $this;
+    }
+
+    public function isAutoLoad(): bool
+    {
+        return $this->autoLoad;
+    }
+
+    /** A widget can lead to a report that requires a different permission. */
+    protected function authorizedViewAllRoute(): ?string
+    {
+        $target = $this->getViewAllRoute();
+        if (! $target || ! str_starts_with($target, rtrim(url('/'), '/').'/')) {
+            return null;
+        }
+        try {
+            $request = \Illuminate\Http\Request::create($target);
+            $route = app('router')->getRoutes()->match($request);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+            return null;
+        }
+        $permission = $route->getAction('permission') ?? $route->getName();
+
+        return $permission && Auth::guard()->user()?->hasAnyPermission((array) $permission) ? $target : null;
     }
 
     public function getBodyClass(): string
@@ -225,6 +271,8 @@ class DashboardWidgetInstance
 
         if ($this->type === 'widget') {
             $widget->bodyClass = $this->bodyClass;
+            $widget->viewAllRoute = $this->authorizedViewAllRoute();
+            $widget->autoLoad = $this->isAutoLoad();
 
             $settings = array_merge(
                 $widgetSetting && $widgetSetting->settings ? $widgetSetting->settings : [],

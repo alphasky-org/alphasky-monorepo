@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'view_all' => 'View all',
     'update_position_success' => 'Update widget position successfully!',
     'hide_success' => 'Update widget successfully!',
     'confirm_hide' => 'Are you sure?',

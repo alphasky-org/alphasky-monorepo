@@ -3,6 +3,7 @@
         @class(['widget-item col-12 d-flex', $widget->column])
         id="{{ $widget->name }}"
         data-url="{{ $widget->route }}"
+        @if ($widget->autoLoad) data-bb-auto-load="true" @endif
     >
         <x-core::card size="sm" @class([
             'flex-fill',
@@ -37,6 +38,12 @@
                                 />
                             @endforeach
                         </x-core::dropdown>
+                    @endif
+                    @if ($widget->viewAllRoute)
+                        <a href="{{ $widget->viewAllRoute }}" class="btn btn-link px-2 py-2" style="min-height: 44px"
+                           aria-label="{{ trans('core/dashboard::dashboard.view_all') }} {{ $widget->title }}">
+                            {{ trans('core/dashboard::dashboard.view_all') }}
+                        </a>
                     @endif
                 </x-core::card.actions>
             </x-core::card.header>

@@ -1,3 +1,7 @@
+## 1.29.4
+
+- Support optional automatic loading and permission-checked links for dashboard widgets. Store reports, recent orders, blog and contact widgets can now register on the shared dashboard.
+
 ## 1.29.3
 
 - Allow active catalog plugins to import a declared JSON resource from a verified release through their own configuration handler. Preserve installed code and existing settings. Keep plain dependency installs idempotent.

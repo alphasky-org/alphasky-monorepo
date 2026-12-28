@@ -23,7 +23,8 @@ class DashboardController extends BaseController
 
         $this->pageTitle(trans('core/dashboard::dashboard.title'));
 
-        Assets::addScripts(['sortable', 'equal-height', 'counterup'])
+        Assets::addScripts(['sortable', 'equal-height', 'counterup', 'apexchart'])
+            ->addStyles('apexchart')
             ->addScriptsDirectly('vendor/core/core/dashboard/js/dashboard.js')
             ->addScriptsDirectly('vendor/core/core/dashboard/js/check-for-updates.js');
 
