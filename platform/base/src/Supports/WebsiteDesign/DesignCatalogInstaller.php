@@ -60,12 +60,24 @@ class DesignCatalogInstaller
         $receipt = $root.'/'.$name.'.json';
         $saved = is_file($receipt) ? json_decode(file_get_contents($receipt), true) : [];
         if (($saved['status'] ?? '') === 'applying') throw new RuntimeException('catalog_install_requires_reconciliation');
-        if (is_dir($target)) {
+        $configuration = $p['configuration'] ?? null;
+        $existing = is_dir($target);
+        if ($existing) {
             $manifest = json_decode((string) @file_get_contents($target.'/plugin.json'), true);
             if (($manifest['id'] ?? '') !== 'alphasky/'.$name) throw new RuntimeException('catalog_existing_plugin_conflict');
             if (version_compare($manifest['version'] ?? '0', $p['version'] ?? '0', '<')) throw new RuntimeException('catalog_existing_plugin_needs_update');
-            if (in_array($name, $active, true)) return; // Preserve installed/customized plugins; never overwrite them.
-        } else {
+            if (in_array($name, $active, true)) {
+                if ($configuration === null) return;
+                // Only a currently installed plugin may opt into a declarative configuration import.
+                $file = is_string($configuration) ? ($manifest['catalog_configurations'][$configuration] ?? null) : null;
+                if (!is_string($file) || !preg_match('~^resources/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.json$~D', $file)) {
+                    throw new RuntimeException('catalog_configuration_unsupported');
+                }
+            } elseif ($configuration !== null) {
+                throw new RuntimeException('catalog_configuration_needs_activation');
+            }
+        }
+        if (!$existing || $configuration !== null) {
             $bytes = $download($p['path']);
             if (!is_string($bytes) || strlen($bytes) > 50000000 || !hash_equals($p['sha256'], hash('sha256', $bytes))) throw new RuntimeException('catalog_hash_mismatch');
             $zipPath = $root.'/'.$p['sha256'].'.zip'; file_put_contents($zipPath, $bytes); chmod($zipPath, 0600);
@@ -81,6 +93,18 @@ class DesignCatalogInstaller
                 $manifest = json_decode((string) $zip->getFromName('plugin.json'), true);
                 if (($manifest['id'] ?? '') !== 'alphasky/'.$name || ($manifest['version'] ?? '') !== ($p['version'] ?? '')
                     || ($manifest['require'] ?? []) !== $p['requires']) throw new RuntimeException('catalog_manifest_mismatch');
+                if ($existing) {
+                    if (($manifest['catalog_configurations'][$configuration] ?? null) !== $file) {
+                        throw new RuntimeException('catalog_configuration_mismatch');
+                    }
+                    $body = $zip->getFromName($file);
+                    $data = is_string($body) ? json_decode($body, true, 32, JSON_THROW_ON_ERROR) : null;
+                    if (!is_array($data) || apply_filters('website_design_catalog_configuration_'.$name, false, $configuration, $data) !== true) {
+                        throw new RuntimeException('catalog_configuration_rejected');
+                    }
+
+                    return; // No extraction, code replacement or activation on an installed site.
+                }
                 $stage = $root.'/stage-'.bin2hex(random_bytes(8)); mkdir($stage, 0700);
                 if (!$zip->extractTo($stage)) throw new RuntimeException('catalog_extract_failed');
                 chmod($stage, 0755);

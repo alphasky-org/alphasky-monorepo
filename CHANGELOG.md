@@ -1,3 +1,7 @@
+## 1.29.3
+
+- Allow active catalog plugins to import a declared JSON resource from a verified release through their own configuration handler. Preserve installed code and existing settings. Keep plain dependency installs idempotent.
+
 ## 1.29.2
 
 - Resolve optional localized theme names and descriptions after reading cached manifests. Use the Store hero label in Arabic and English while preserving existing slider selections.

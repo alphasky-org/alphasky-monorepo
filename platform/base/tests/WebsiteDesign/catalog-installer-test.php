@@ -15,6 +15,11 @@ $installer=new class extends DesignCatalogInstaller {
 try{
  $bytes=archive('member');$p=packageFor('member',$bytes);$installer->install([$p],fn()=>$bytes);ok($installer->enabled===['member']);ok(is_file($dir.'/platform/plugins/member/plugin.json'));
  $before=count($installer->calls);$installer->install([$p],function(){throw new LogicException('Already installed package downloaded');});ok(count($installer->calls)===$before);
+ $config=['configuration'=>'unregistered']+$p;
+ rejects(fn()=>$installer->install([$config],fn()=>$bytes),'catalog_configuration_unsupported');
+ $config['configuration']=['invalid'];
+ rejects(fn()=>$installer->install([$config],fn()=>$bytes),'catalog_configuration_unsupported');
+ ok(count($installer->calls)===$before);
  $bad=packageFor('blog','bad');rejects(fn()=>$installer->install([$bad],fn()=>'different'),'catalog_hash_mismatch');
  $badBytes=archive('blog',[],'../escape.php');$bad=packageFor('blog',$badBytes);rejects(fn()=>$installer->install([$bad],fn()=>$badBytes),'unsafe_catalog_archive');ok(!file_exists($dir.'/escape.php'));
  $advanced=archive('language-advanced',['alphasky/language']);$pAdvanced=packageFor('language-advanced',$advanced,['alphasky/language']);rejects(fn()=>$installer->install([$pAdvanced],fn()=>$advanced),'catalog_dependency_inactive');
