@@ -3,7 +3,7 @@
 return [
     'slider_template' => 'Slider template',
     'slider_classic' => 'Classic cards',
-    'slider_hero' => 'Wowy Hero · Photo and text',
+    'slider_hero' => 'Store Hero · Photo and text',
     'slider_fallbacks' => 'Fallback slide images',
     'slider_hint' => 'Choose photos in slide order. A photo saved on the slide takes priority.',
     'slider_image' => 'Image',

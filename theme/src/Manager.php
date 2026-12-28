@@ -36,13 +36,28 @@ class Manager
             $this->clearCache();
         }
 
-        return Cache::remember($this->cacheKey, $this->cacheTtl, function () {
+        $themes = Cache::remember($this->cacheKey, $this->cacheTtl, function () {
             $themes = $this->loadThemesFromFileSystem();
 
             Cache::put($this->cacheKey . '_timestamp', time(), $this->cacheTtl);
 
             return $themes;
         });
+
+        // The shared cache stores locale-neutral manifests. Resolve labels per request.
+        $locale = app()->getLocale();
+        foreach ($themes as $folder => $theme) {
+            foreach (['name', 'description'] as $field) {
+                $labels = $theme['localized_' . $field . 's'] ?? null;
+                if (! is_array($labels)) continue;
+                $label = $labels[$locale] ?? $labels[substr($locale, 0, 2)] ?? null;
+                if (is_string($label) && trim($label) !== '') {
+                    $themes[$folder][$field] = $label;
+                }
+            }
+        }
+
+        return $themes;
     }
 
     protected function loadThemesFromFileSystem(): array

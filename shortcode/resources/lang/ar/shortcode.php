@@ -3,7 +3,7 @@
 return [
     'slider_template' => 'قالب السلايدر',
     'slider_classic' => 'البطاقات الكلاسيكية',
-    'slider_hero' => 'Wowy Hero · صورة ونص',
+    'slider_hero' => 'واجهة المتجر · صورة ونص',
     'slider_fallbacks' => 'صور الشرائح البديلة',
     'slider_hint' => 'اختر الصور بترتيب الشرائح. تُعرض صورة الشريحة المحفوظة في المديول أولًا.',
     'slider_image' => 'الصورة',

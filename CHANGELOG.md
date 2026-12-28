@@ -1,3 +1,7 @@
+## 1.29.2
+
+- Resolve optional localized theme names and descriptions after reading cached manifests. Use the Store hero label in Arabic and English while preserving existing slider selections.
+
 ## 1.29.1
 
 - Keep the guest code, circular refresh control and answer in one row. Fit narrow phones, follow the form’s text direction and show a subtle spin during refresh when motion is enabled.
