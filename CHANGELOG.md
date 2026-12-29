@@ -1,3 +1,8 @@
+## 1.29.7
+
+- Render plugin theme fields with conditional visibility, including newsletter sections and cookie consent toggles.
+- Preserve explicit toggle values and pass named select and text arguments in the order expected by their form components.
+
 ## 1.29.6
 
 - Load plugin-specific Composer libraries during activation and subsequent requests without changing the site's shared dependencies.

@@ -436,6 +436,10 @@ class ThemeOption
     {
         $option = Arr::get($this->fields, $this->optName . '.' . $key);
 
+        if (! is_array($value) && ($toggle = $this->toggleValues($option))) {
+            $value = in_array((string) $value, [$toggle[0], '1'], true) ? $toggle[0] : $toggle[1];
+        }
+
         if ($option && Arr::get($option, 'clean_tags', true)) {
             $value = BaseHelper::clean($value);
         }
@@ -489,6 +493,16 @@ class ThemeOption
         return $currentLocale && $currentLocale != Language::getDefaultLocaleCode() ? '-' . $currentLocale : null;
     }
 
+    protected function toggleValues(?array $field): ?array
+    {
+        $values = $field['toggle_values'] ?? null;
+        if (($field['type'] ?? null) !== 'onOff' || ! is_array($values) || ! isset($values[0], $values[1])) {
+            return null;
+        }
+
+        return [(string) $values[0], (string) $values[1]];
+    }
+
     public function renderField(array $field): ?string
     {
         try {
@@ -500,6 +514,31 @@ class ThemeOption
 
             if (Arr::get($field, 'type') !== 'hidden' && $this->hasOption($name)) {
                 $attributes['value'] = $this->getOption($name);
+            }
+
+            // Component arguments are positional. JSON object order and saved values must not change them.
+            if ($field['type'] === 'customSelect') {
+                $attributes = [
+                    $name,
+                    $attributes['list'] ?? $attributes['choices'] ?? [],
+                    $attributes['value'] ?? $attributes['selected'] ?? null,
+                    ($attributes['options'] ?? $attributes['selectAttributes'] ?? []) + ['id' => $field['id'] ?? $name],
+                    $attributes['optionsAttributes'] ?? [],
+                    $attributes['optgroupsAttributes'] ?? [],
+                ];
+            } elseif (in_array($field['type'], ['text', 'textarea', 'number', 'email', 'url', 'tel'], true)) {
+                $options = ($attributes['options'] ?? $attributes['attributes'] ?? []) + ['id' => $field['id'] ?? $name];
+                $attributes = [$name, $attributes['value'] ?? null, $options];
+            } elseif ($field['type'] === 'onOff') {
+                $checked = $attributes['value'] ?? false;
+                $options = ($attributes['options'] ?? []) + ['id' => $field['id'] ?? $name];
+                if ($toggle = $this->toggleValues($field)) {
+                    $checked = in_array((string) $checked, [$toggle[0], '1'], true);
+                    $options['value'] = $toggle[0];
+                    $options['data-unchecked-value'] = $toggle[1];
+                }
+
+                $attributes = [$name, $checked, $options];
             }
 
             return call_user_func_array([Form::class, $field['type']], array_values($attributes));

@@ -95,6 +95,7 @@
                                         $isDisabled = $isShared && $isNonDefaultLocale;
                                     @endphp
                                     <x-core::form-group
+                                        :data-option-when="! empty($field['show_when']) ? json_encode($field['show_when'], JSON_THROW_ON_ERROR) : null"
                                         class="{{ $errors->has($field['attributes']['name'] ?? $field['id']) ? 'has-error' : null }}"
                                     >
                                         <div class="d-flex align-items-center mb-1">

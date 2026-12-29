@@ -1,4 +1,36 @@
 $(() => {
+    document.querySelectorAll('.theme-option form').forEach((form) => {
+        const groups = [...form.querySelectorAll('[data-option-when]')].map((element) => [
+            element,
+            JSON.parse(element.dataset.optionWhen || '{}'),
+        ])
+
+        const update = () => {
+            for (const [element, conditions] of groups) {
+                element.hidden = !Object.entries(conditions).every(([name, values]) => {
+                    const controls = Array.from(form.elements).filter((input) => input.name === name)
+                    const control = controls.find((input) => input.type !== 'hidden')
+                    // A different section may own the control. Leave the field editable here.
+                    if (!control) return true
+
+                    let value = control.value
+                    if (control.type === 'radio') {
+                        value = controls.find((input) => input.checked)?.value ?? ''
+                    } else if (control.type === 'checkbox' && !control.checked) {
+                        value = control.dataset.uncheckedValue ?? '0'
+                    }
+
+                    return [values].flat().map(String).includes(value)
+                })
+            }
+        }
+
+        if (groups.length) {
+            update()
+            form.addEventListener('change', update)
+        }
+    })
+
     if ($(document).find('.colorpicker-input').length > 0) {
         $(document).find('.colorpicker-input').colorpicker()
     }

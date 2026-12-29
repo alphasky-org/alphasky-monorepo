@@ -24,6 +24,15 @@ abstract class ThemeOptionField implements Arrayable
 
     protected bool $shared = false;
 
+    protected array $showWhen = [];
+
+    public function showWhen(string $option, mixed $expected): static
+    {
+        $this->showWhen[$option] = $expected;
+
+        return $this;
+    }
+
     protected float $priority = 999;
 
     public static function make(): static
@@ -89,9 +98,9 @@ abstract class ThemeOptionField implements Arrayable
         return $this;
     }
 
-    public function getValue(): ?string
+    public function getValue(): mixed
     {
-        return $this->value ?: $this->defaultValue;
+        return $this->value === null || $this->value === '' ? $this->defaultValue : $this->value;
     }
 
     public function shared(bool $shared = true): static
@@ -124,6 +133,10 @@ abstract class ThemeOptionField implements Arrayable
 
         if (isset($this->sectionId)) {
             $attributes['section_id'] = $this->sectionId;
+        }
+
+        if ($this->showWhen) {
+            $attributes['show_when'] = $this->showWhen;
         }
 
         if ($this->helperText) {
