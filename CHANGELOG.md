@@ -1,3 +1,8 @@
+## 1.29.8
+
+- Allow the authenticated site owner to open the registered dashboard through the existing one-time entry service even without visible widgets.
+- Fit dashboard statistics to the available space. Keep long values, labels and descriptions readable in both directions.
+
 ## 1.29.7
 
 - Render plugin theme fields with conditional visibility, including newsletter sections and cookie consent toggles.

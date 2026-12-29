@@ -23,8 +23,13 @@ $deleted=$go(['page_action'=>'delete','confirmed'=>true,'id'=>$id,'version'=>$so
 }finally{DB::rollBack();Cache::flush();}
 $s=$panel->execute(['action'=>'dashboard','prefetch'=>true]);
 $r=$panel->execute(['action'=>'dashboard','prefetch'=>true,'digests'=>$s['digests']]);echo 'delta '.json_encode(array_keys($r['changed']))."\n";
-$key='widget_total_pages';
+// Store installations replace the page counter with their own report counters.
+$key=is_plugin_active('ecommerce') ? 'widget_ecommerce_revenue' : 'widget_total_pages';
+$expected=is_plugin_active('ecommerce') ? route('ecommerce.report.index') : route('pages.index');
+$entry=$panel->execute(['action'=>'dashboard','open_widget'=>'dashboard.index']);
+[$directOwner,$home]=DashboardEntry::consume(parse_url($entry['entry_url'],PHP_URL_FRAGMENT));
+ok($directOwner->isSuperUser() && $home===route('dashboard.index'),'owner dashboard independent of visible widgets');
 $t=DashboardEntry::issue($key);$token=parse_url($t['entry_url'],PHP_URL_FRAGMENT);
 [$owner,$url]=DashboardEntry::consume($token);
-ok(str_ends_with($url,'/pages'),'target');
+ok($url===$expected,'target');
 try{DashboardEntry::consume($token);throw new Exception('replay');}catch(Symfony\Component\HttpKernel\Exception\HttpException $e){ok($e->getStatusCode()===403,'one use');}

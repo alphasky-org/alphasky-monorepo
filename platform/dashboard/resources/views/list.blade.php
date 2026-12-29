@@ -17,14 +17,12 @@
 
 @section('content')
     <div class="row">
-      
-
         <div class="col-12">
             {!! apply_filters(DASHBOARD_FILTER_ADMIN_NOTIFICATIONS, null) !!}
         </div>
 
         <div class="col-12">
-            <div class="row row-cards">
+            <div class="dashboard-metrics">
                 @foreach ($statWidgets as $widget)
                     {!! $widget !!}
                 @endforeach

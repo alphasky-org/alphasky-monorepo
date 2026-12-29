@@ -25,6 +25,10 @@ final class DashboardEntry
     public static function destination(array $widgets, string $key, string $dashboard): string
     {
         $base = rtrim($dashboard, '/');
+        if ($key === 'dashboard.index') {
+            return $dashboard;
+        }
+
         foreach ($widgets as $widget) {
             if ($widget['key'] !== $key) continue;
             $url = $widget['url'] ?? '';
@@ -52,7 +56,8 @@ final class DashboardEntry
         $dashboard = route('dashboard.index');
         if (!str_starts_with($origin,'https://') || !str_starts_with($url,$origin.'/')
             || !str_starts_with($dashboard,$origin.'/')) throw new RuntimeException('website_unavailable');
-        $target = self::destination((new SiteDashboard())->widgets(), $key, $dashboard);
+        $widgets = $key === 'dashboard.index' ? [] : (new SiteDashboard())->widgets();
+        $target = self::destination($widgets, $key, $dashboard);
         $ticket = bin2hex(random_bytes(32));
         $id = 'dashboard-entry:'.hash('sha256', $ticket);
         if (!Cache::store('file')->put($id, [self::binding($owner), $target, time()+self::TTL], self::TTL)) {

@@ -25,6 +25,7 @@ class DashboardController extends BaseController
 
         Assets::addScripts(['sortable', 'equal-height', 'counterup', 'apexchart'])
             ->addStyles('apexchart')
+            ->addStylesDirectly('vendor/core/core/dashboard/css/dashboard.css?v=1.29.8')
             ->addScriptsDirectly('vendor/core/core/dashboard/js/dashboard.js')
             ->addScriptsDirectly('vendor/core/core/dashboard/js/check-for-updates.js');
 
