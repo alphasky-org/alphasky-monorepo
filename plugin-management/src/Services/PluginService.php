@@ -38,6 +38,19 @@ class PluginService
     ) {
     }
 
+    /** Only use plugin-local Composer autoloading. Never write to the shared application vendor tree. */
+    public static function loadRuntime(string $plugin): void
+    {
+        if (! preg_match('/^[a-z0-9_-]+$/D', $plugin)) {
+            return;
+        }
+
+        $autoload = plugin_path($plugin . '/runtime/vendor/autoload.php');
+        if (is_file($autoload) && realpath($autoload) === $autoload) {
+            require_once $autoload;
+        }
+    }
+
     public function activate(string $plugin): array
     {
         $validate = $this->validate($plugin);
@@ -96,6 +109,8 @@ class PluginService
                     ),
                 ];
             }
+
+            self::loadRuntime($plugin);
 
             if (! class_exists($content['provider'])) {
                 $loader = new ClassLoader();

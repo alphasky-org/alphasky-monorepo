@@ -7,6 +7,7 @@ use Alphasky\Base\Supports\DashboardMenuItem;
 use Alphasky\Base\Supports\ServiceProvider;
 use Alphasky\Base\Traits\LoadAndPublishDataTrait;
 use Alphasky\PluginManagement\PluginManifest;
+use Alphasky\PluginManagement\Services\PluginService;
 use Composer\Autoload\ClassLoader;
 
 class PluginManagementServiceProvider extends ServiceProvider
@@ -30,6 +31,7 @@ class PluginManagementServiceProvider extends ServiceProvider
         $loader = new ClassLoader();
 
         foreach ($manifest['namespaces'] as $key => $namespace) {
+            PluginService::loadRuntime($key);
             $loader->setPsr4($namespace, plugin_path($key . '/src'));
         }
 

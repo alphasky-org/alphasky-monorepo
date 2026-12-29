@@ -1,3 +1,9 @@
+## 1.29.6
+
+- Load plugin-specific Composer libraries during activation and subsequent requests without changing the site's shared dependencies.
+- Verify the marketplace download digest and plugin identity before copying the installation. Use separate temporary directories and report copy failures.
+- Only provide existing optional licensing routes to the admin scripts.
+
 ## 1.29.5
 
 - Render optional descriptions for authorized dashboard statistics and translate recent activity counts in English and Arabic.
@@ -74,7 +80,7 @@
 
 ## 1.23.0
 
-- Add a selectable Wowy Hero photo-and-text template to managed sliders, with ordered fallback media, shared language settings, swipe and keyboard navigation.
+- Add a selectable AlphaSky Hero photo-and-text template to managed sliders, with ordered fallback media, shared language settings, swipe and keyboard navigation.
 
 ## 1.22.0
 

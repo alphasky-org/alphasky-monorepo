@@ -82,7 +82,6 @@ class MarketplaceService
                 'Authorization' => 'Token ' . $this->token,
             ])
             ->acceptJson()
-            ->withoutVerifying()
             ->connectTimeout(100)
             ->timeout(300);
     }
@@ -118,18 +117,34 @@ class MarketplaceService
             throw new Exception(Arr::get($content, 'message') ?: $data);
         }
 
-        $storageTempPath = $this->publishedPath . '/' . $id;
+        if (!preg_match('/^[a-z][a-z0-9_-]*$/D', $name) || !preg_match('/^[a-zA-Z0-9_-]+$/D', $id)) {
+            throw new Exception(trans('packages/plugin-management::plugin.invalid_plugin'));
+        }
+
+        $storageTempPath = $this->publishedPath . '/' . $id . '-' . bin2hex(random_bytes(8));
 
         File::ensureDirectoryExists($storageTempPath, 0775);
 
         $destination = $storageTempPath . '/' . $name . '.zip';
 
-        File::cleanDirectory($storageTempPath);
-
-        File::put($destination, $data);
-
-        $this->extractFile($storageTempPath, $name);
-        $this->copyToPath($storageTempPath, plugin_path($name));
+        try {
+            $bytes = $data instanceof Response ? $data->body() : $data->getContent();
+            $digest = $data instanceof Response ? $data->header('X-AlphaSky-SHA256') : null;
+            if (!is_string($bytes) || $bytes === '' || ($digest && !hash_equals($digest, hash('sha256', $bytes)))
+                || File::put($destination, $bytes) !== strlen($bytes)) {
+                throw new Exception(trans('packages/plugin-management::marketplace.unzip_failed'));
+            }
+            $this->extractFile($storageTempPath, $name);
+            $file = $storageTempPath . '/plugin.json';
+            $manifest = is_file($file) ? json_decode(File::get($file), true) : null;
+            if (!is_array($manifest) || !is_string($manifest['id'] ?? null)
+                || basename($manifest['id']) !== $name || empty($manifest['provider'])) {
+                throw new Exception(trans('packages/plugin-management::plugin.invalid_plugin'));
+            }
+            $this->copyToPath($storageTempPath, plugin_path($name));
+        } finally {
+            File::deleteDirectory($storageTempPath);
+        }
 
         return true;
     }
@@ -154,8 +169,9 @@ class MarketplaceService
         File::ensureDirectoryExists($destinationPath, 0775);
 
         if (File::isDirectory($fromPath)) {
-            File::copyDirectory($fromPath, $destinationPath);
-            File::deleteDirectory($fromPath);
+            if (! File::copyDirectory($fromPath, $destinationPath)) {
+                throw new Exception(trans('packages/plugin-management::marketplace.unzip_failed'));
+            }
         }
 
         return $destinationPath;
